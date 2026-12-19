@@ -1,0 +1,12 @@
+<header class="flex items-center justify-between bg-emerald-600 px-4 py-3 text-white">
+  <h1 class="text-lg font-semibold">{{ lista()?.nombre ?? 'Cargando…' }}</h1>
+  <button class="rounded-md px-2 py-1 text-sm" (click)="salir()">Salir</button>
+</header>
+
+<main class="mx-auto max-w-xl p-4">
+  @if (error(); as mensaje) {
+    <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ mensaje }}</p>
+  } @else if (lista()) {
+    <p class="rounded-lg bg-white p-4 shadow-sm">Conectado a Supabase ✅</p>
+  }
+</main>
