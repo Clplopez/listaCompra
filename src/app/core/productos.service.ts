@@ -51,23 +51,28 @@ export class ProductosService {
     this.productos.set(data as Producto[]);
   }
 
-  async anadir(listaId: string, nombre: string): Promise<void> {
+  async anadir(listaId: string, nombre: string, categoriaId?: string | null): Promise<void> {
     const limpio = capitalizar(nombre);
     if (!limpio) return;
+    // undefined = no tocar la categoría; null = "Otros"
+    const conCategoria = categoriaId === undefined ? {} : { categoria_id: categoriaId };
 
     const existente = this.productos().find(
       (p) => normalizar(p.nombre) === normalizar(limpio),
     );
 
     if (existente) {
-      if (!existente.comprado) return; // ya está en la lista
-      await this.actualizar(existente.id, { comprado: false, cantidad: null });
+      if (existente.comprado) {
+        await this.actualizar(existente.id, { comprado: false, cantidad: null, ...conCategoria });
+      } else if (categoriaId !== undefined && existente.categoria_id !== categoriaId) {
+        await this.actualizar(existente.id, conCategoria); // ya estaba: lo movemos aquí
+      }
       return;
     }
 
     const { data, error } = await this.supabase
       .from('productos')
-      .insert({ lista_id: listaId, nombre: limpio })
+      .insert({ lista_id: listaId, nombre: limpio, ...conCategoria })
       .select()
       .single();
     if (error) throw error;

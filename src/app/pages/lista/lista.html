@@ -61,14 +61,36 @@
 
   <div class="space-y-4" cdkDropListGroup>
   @for (grupo of grupos(); track grupo.id) {
-    <section>
-      <h2
-        class="px-1 pb-1 text-sm font-semibold uppercase tracking-wide"
+    <!-- scroll-mt-16: al subir, deja hueco para la barra verde de arriba -->
+    <section class="scroll-mt-16" #seccion>
+      <!-- Pulsar el título abre el campo para añadir directamente a esta categoría -->
+      <button
+        class="flex w-full items-center gap-2 px-1 pb-1 text-left text-sm font-semibold uppercase tracking-wide"
+        type="button"
         [class.text-emerald-700]="grupo.productos.length > 0"
         [class.text-slate-300]="grupo.productos.length === 0"
+        (click)="alternarGrupo(grupo, seccion)"
       >
-        {{ grupo.nombre }}
-      </h2>
+        <span class="flex-1">{{ grupo.nombre }}</span>
+        <span class="text-base">{{ grupoAbierto() === grupo.id ? '−' : '+' }}</span>
+      </button>
+
+      @if (grupoAbierto() === grupo.id) {
+        <form class="mb-2 flex gap-2" (ngSubmit)="anadirEnGrupo(grupo)">
+          <input
+            class="flex-1 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm"
+            name="nuevoEnGrupo"
+            [placeholder]="'Añadir a ' + grupo.nombre + '…'"
+            autocomplete="off"
+            autocapitalize="sentences"
+            [(ngModel)]="nuevoEnGrupo"
+          />
+          <button class="rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white" type="submit">
+            Añadir
+          </button>
+        </form>
+      }
+
       <ul
         class="min-h-3 divide-y divide-slate-100 rounded-lg bg-white shadow-sm"
         cdkDropList
@@ -99,7 +121,7 @@
               <!-- Cantidad siempre visible: se guarda al pulsar Intro o al salir del campo -->
               <input
                 class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-emerald-700 placeholder:font-normal placeholder:text-slate-300 focus:border-emerald-600 focus:bg-white focus:outline-none"
-                placeholder="cant."
+                placeholder="✏️"
                 autocomplete="off"
                 [attr.aria-label]="'Cantidad de ' + producto.nombre"
                 [value]="producto.cantidad ?? ''"

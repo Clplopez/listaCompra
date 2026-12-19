@@ -58,6 +58,10 @@ export class ListaPage implements OnInit, OnDestroy {
   readonly notasAbiertas = signal<string | null>(null);
   readonly nuevaNota = signal('');
 
+    /** Categoría con el campo de añadir abierto (undefined = ninguna; null = "Otros"). */
+  readonly grupoAbierto = signal<string | null | undefined>(undefined);
+  readonly nuevoEnGrupo = signal('');
+
   async ngOnInit(): Promise<void> {
     try {
       const lista = await this.listas.obtenerOCrear();
@@ -81,6 +85,34 @@ export class ListaPage implements OnInit, OnDestroy {
       this.error.set('No se pudo añadir el producto.');
     }
   }
+
+  alternarGrupo(grupo: Grupo, seccion: HTMLElement): void {
+    if (this.grupoAbierto() === grupo.id) {
+      this.grupoAbierto.set(undefined);
+      return;
+    }
+    this.grupoAbierto.set(grupo.id);
+    this.nuevoEnGrupo.set('');
+    // Esperamos a que Angular pinte el campo antes de hacer scroll y enfocarlo.
+    setTimeout(() => {
+      seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      seccion.querySelector<HTMLInputElement>('input[name=nuevoEnGrupo]')?.focus();
+    });
+  }
+
+  async anadirEnGrupo(grupo: Grupo): Promise<void> {
+    const lista = this.lista();
+    const nombre = this.nuevoEnGrupo();
+    if (!lista || !nombre.trim()) return;
+    try {
+      await this.productos.anadir(lista.id, nombre, grupo.id);
+      this.nuevoEnGrupo.set(''); // el campo sigue abierto para añadir más
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo añadir el producto.');
+    }
+  }
+
 
   async alternarComprado(producto: Producto): Promise<void> {
     try {
