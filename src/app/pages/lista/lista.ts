@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ListaService } from '../../core/lista.service';
 import { ProductosService } from '../../core/productos.service';
-import { Lista } from '../../core/modelos';
+import { Lista, Producto } from '../../core/modelos';
 
 @Component({
   selector: 'app-lista',
@@ -48,4 +48,24 @@ export class ListaPage implements OnInit {
     await this.auth.salir();
     await this.router.navigateByUrl('/login');
   }
+
+
+    async alternarComprado(producto: Producto): Promise<void> {
+    try {
+      await this.productos.alternarComprado(producto);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo actualizar el producto.');
+    }
+  }
+
+  async cambiarCantidad(producto: Producto, cambio: number): Promise<void> {
+    try {
+      await this.productos.cambiarCantidad(producto, cambio);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo cambiar la cantidad.');
+    }
+  }
 }
+

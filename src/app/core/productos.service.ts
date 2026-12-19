@@ -20,6 +20,12 @@ export class ProductosService {
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
   );
 
+    readonly comprados = computed(() =>
+    this.productos()
+      .filter((p) => p.comprado)
+      .sort((a, b) => (b.comprado_en ?? '').localeCompare(a.comprado_en ?? '')),
+  );
+
   async cargar(listaId: string): Promise<void> {
     const { data, error } = await this.supabase
       .from('productos').select('*').eq('lista_id', listaId);
@@ -49,6 +55,19 @@ export class ProductosService {
     if (error) throw error;
     this.productos.update((lista) => [...lista, data as Producto]);
   }
+
+  /** Marca o desmarca un producto como comprado. */
+  async alternarComprado(producto: Producto): Promise<void> {
+    await this.actualizar(producto.id, { comprado: !producto.comprado });
+  }
+
+  /** Suma o resta a la cantidad, sin bajar nunca de 1. */
+  async cambiarCantidad(producto: Producto, cambio: number): Promise<void> {
+    const cantidad = Math.max(1, producto.cantidad + cambio);
+    if (cantidad === producto.cantidad) return;
+    await this.actualizar(producto.id, { cantidad });
+  }
+
 
   async actualizar(id: string, cambios: Partial<Producto>): Promise<void> {
     const { data, error } = await this.supabase

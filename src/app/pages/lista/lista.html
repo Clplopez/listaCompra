@@ -25,12 +25,52 @@
   <!-- Productos pendientes -->
   <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
     @for (producto of productos.pendientes(); track producto.id) {
-      <li class="flex items-center justify-between px-4 py-3">
-        <span>{{ producto.nombre }}</span>
-        <span class="text-sm text-slate-500">x{{ producto.cantidad }}</span>
+      <li class="flex items-center gap-3 px-4 py-3">
+        <input
+          class="size-5 accent-emerald-600"
+          type="checkbox"
+          aria-label="Marcar como comprado"
+          [checked]="false"
+          (change)="alternarComprado(producto)"
+        />
+        <span class="flex-1">{{ producto.nombre }}</span>
+
+        <div class="flex items-center gap-1">
+          <button
+            class="size-8 rounded-full bg-slate-100 font-bold disabled:opacity-40"
+            aria-label="Quitar uno"
+            [disabled]="producto.cantidad <= 1"
+            (click)="cambiarCantidad(producto, -1)"
+          >−</button>
+          <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
+          <button
+            class="size-8 rounded-full bg-slate-100 font-bold"
+            aria-label="Añadir uno"
+            (click)="cambiarCantidad(producto, 1)"
+          >+</button>
+        </div>
       </li>
     } @empty {
-      <li class="px-4 py-6 text-center text-slate-400">La lista está vacía</li>
+      <li class="px-4 py-6 text-center text-slate-400">No falta nada por comprar 🎉</li>
     }
   </ul>
+
+  <!-- Productos comprados (tachados, al final) -->
+  @if (productos.comprados().length > 0) {
+    <h2 class="px-1 pt-2 text-sm font-semibold text-slate-500">Comprados</h2>
+    <ul class="divide-y divide-slate-100 rounded-lg bg-white/60 shadow-sm">
+      @for (producto of productos.comprados(); track producto.id) {
+        <li class="flex items-center gap-3 px-4 py-3 text-slate-400">
+          <input
+            class="size-5 accent-emerald-600"
+            type="checkbox"
+            aria-label="Desmarcar como comprado"
+            [checked]="true"
+            (change)="alternarComprado(producto)"
+          />
+          <span class="flex-1 line-through">{{ producto.nombre }}</span>
+        </li>
+      }
+    </ul>
+  }
 </main>
