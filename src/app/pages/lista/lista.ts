@@ -4,7 +4,8 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ListaService } from '../../core/lista.service';
 import { ProductosService } from '../../core/productos.service';
-import { Lista, Producto } from '../../core/modelos';
+import { Lista, Nota, Producto } from '../../core/modelos';
+import { NotasService } from '../../core/notas.service';
 
 
 @Component({
@@ -17,17 +18,21 @@ export class ListaPage implements OnInit {
   private readonly listas = inject(ListaService);
   private readonly router = inject(Router);
   protected readonly productos = inject(ProductosService);
+  protected readonly notas = inject(NotasService);
 
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
   readonly nuevo = signal('');
   readonly sugerencias = computed(() => this.productos.sugerencias(this.nuevo()));
+    /** Producto con las notas desplegadas (solo uno a la vez). */
+  readonly notasAbiertas = signal<string | null>(null);
+  readonly nuevaNota = signal('');
 
   async ngOnInit(): Promise<void> {
     try {
       const lista = await this.listas.obtenerOCrear();
       this.lista.set(lista);
-      await this.productos.cargar(lista.id);
+      await Promise.all([this.productos.cargar(lista.id), this.notas.cargar(lista.id)]);
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo cargar la lista.');
@@ -45,6 +50,31 @@ export class ListaPage implements OnInit {
       this.error.set('No se pudo añadir el producto.');
     }
   }
+
+    alternarNotas(producto: Producto): void {
+    this.notasAbiertas.update((id) => (id === producto.id ? null : producto.id));
+    this.nuevaNota.set('');
+  }
+
+  async anadirNota(producto: Producto): Promise<void> {
+    try {
+      await this.notas.anadir(producto.id, this.nuevaNota());
+      this.nuevaNota.set('');
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo guardar la nota.');
+    }
+  }
+
+  async borrarNota(nota: Nota): Promise<void> {
+    try {
+      await this.notas.borrar(nota.id);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo borrar la nota.');
+    }
+  }
+
 
   async salir(): Promise<void> {
     await this.auth.salir();

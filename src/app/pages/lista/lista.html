@@ -44,30 +44,74 @@
   <!-- Productos pendientes -->
   <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
     @for (producto of productos.pendientes(); track producto.id) {
-      <li class="flex items-center gap-3 px-4 py-3">
-        <input
-          class="size-5 accent-emerald-600"
-          type="checkbox"
-          aria-label="Marcar como comprado"
-          [checked]="false"
-          (change)="alternarComprado(producto)"
-        />
-        <span class="flex-1">{{ producto.nombre }}</span>
+      @let notasProducto = notas.deProducto(producto.id);
+      <li>
+        <div class="flex items-center gap-3 px-4 py-3">
+          <input
+            class="size-5 accent-emerald-600"
+            type="checkbox"
+            aria-label="Marcar como comprado"
+            [checked]="false"
+            (change)="alternarComprado(producto)"
+          />
+          <span class="flex-1">{{ producto.nombre }}</span>
 
-        <div class="flex items-center gap-1">
+          <!-- Botón de notas: muestra cuántas hay -->
           <button
-            class="size-8 rounded-full bg-slate-100 font-bold disabled:opacity-40"
-            aria-label="Quitar uno"
-            [disabled]="producto.cantidad <= 1"
-            (click)="cambiarCantidad(producto, -1)"
-          >−</button>
-          <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
-          <button
-            class="size-8 rounded-full bg-slate-100 font-bold"
-            aria-label="Añadir uno"
-            (click)="cambiarCantidad(producto, 1)"
-          >+</button>
+            class="rounded-full px-2 py-1 text-sm"
+            [class.bg-amber-100]="notasProducto.length > 0"
+            [attr.aria-label]="'Notas de ' + producto.nombre"
+            (click)="alternarNotas(producto)"
+          >
+            📝@if (notasProducto.length > 0) { {{ notasProducto.length }} }
+          </button>
+
+          <div class="flex items-center gap-1">
+            <button
+              class="size-8 rounded-full bg-slate-100 font-bold disabled:opacity-40"
+              aria-label="Quitar uno"
+              [disabled]="producto.cantidad <= 1"
+              (click)="cambiarCantidad(producto, -1)"
+            >−</button>
+            <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
+            <button
+              class="size-8 rounded-full bg-slate-100 font-bold"
+              aria-label="Añadir uno"
+              (click)="cambiarCantidad(producto, 1)"
+            >+</button>
+          </div>
         </div>
+
+        <!-- Panel de notas desplegable -->
+        @if (notasAbiertas() === producto.id) {
+          <div class="space-y-2 bg-amber-50 px-4 py-3">
+            @for (nota of notasProducto; track nota.id) {
+              <div class="flex items-start gap-2 text-sm">
+                <span class="flex-1">• {{ nota.texto }}</span>
+                <button
+                  class="text-slate-400 hover:text-red-600"
+                  aria-label="Borrar nota"
+                  (click)="borrarNota(nota)"
+                >✕</button>
+              </div>
+            } @empty {
+              <p class="text-sm text-slate-500">Sin notas todavía.</p>
+            }
+
+            <form class="flex gap-2" (ngSubmit)="anadirNota(producto)">
+              <input
+                class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                name="nuevaNota"
+                placeholder="Ej: Mercadona 1,20 € / No comprar marca X"
+                autocomplete="off"
+                [(ngModel)]="nuevaNota"
+              />
+              <button class="rounded-md bg-amber-500 px-3 text-sm font-semibold text-white" type="submit">
+                Guardar
+              </button>
+            </form>
+          </div>
+        }
       </li>
     } @empty {
       <li class="px-4 py-6 text-center text-slate-400">No falta nada por comprar 🎉</li>
