@@ -45,17 +45,36 @@
     }
   </div>
 
-  <!-- Productos pendientes, agrupados por categoría -->
+  <!-- Productos pendientes, agrupados por categoría.
+       cdkDropListGroup conecta todas las listas para poder arrastrar entre ellas. -->
+  @if (!hayPendientes()) {
+    <p class="rounded-lg bg-white px-4 py-6 text-center text-slate-400 shadow-sm">
+      No falta nada por comprar 🎉
+    </p>
+  }
+
+  <div class="space-y-4" cdkDropListGroup>
   @for (grupo of grupos(); track grupo.id) {
     <section>
-      <h2 class="px-1 pb-1 text-sm font-semibold uppercase tracking-wide text-emerald-700">
+      <h2
+        class="px-1 pb-1 text-sm font-semibold uppercase tracking-wide"
+        [class.text-emerald-700]="grupo.productos.length > 0"
+        [class.text-slate-300]="grupo.productos.length === 0"
+      >
         {{ grupo.nombre }}
       </h2>
-      <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
+      <ul
+        class="min-h-3 divide-y divide-slate-100 rounded-lg bg-white shadow-sm"
+        cdkDropList
+        [cdkDropListData]="grupo"
+        (cdkDropListDropped)="soltar($event)"
+      >
         @for (producto of grupo.productos; track producto.id) {
           @let notasProducto = notas.deProducto(producto.id);
-          <li>
+          <li class="bg-white" cdkDrag [cdkDragData]="producto">
             <div class="flex items-center gap-3 px-4 py-3">
+              <!-- Asa para arrastrar: así en el móvil puedes hacer scroll sin mover productos -->
+              <span class="cursor-grab touch-none text-slate-300" cdkDragHandle aria-label="Arrastrar">⠿</span>
               <input
                 class="size-5 accent-emerald-600"
                 type="checkbox"
@@ -144,11 +163,8 @@
         }
       </ul>
     </section>
-  } @empty {
-    <p class="rounded-lg bg-white px-4 py-6 text-center text-slate-400 shadow-sm">
-      No falta nada por comprar 🎉
-    </p>
   }
+  </div>
 
   <!-- Productos comprados (tachados, al final) -->
   @if (productos.comprados().length > 0) {

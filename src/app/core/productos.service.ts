@@ -27,7 +27,7 @@ export class ProductosService {
   readonly pendientes = computed(() =>
     this.productos()
       .filter((p) => !p.comprado)
-      .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+      .sort((a, b) => a.orden - b.orden || b.updated_at.localeCompare(a.updated_at)),
   );
 
     readonly comprados = computed(() =>
@@ -87,6 +87,22 @@ export class ProductosService {
     await this.actualizar(producto.id, { cantidad });
   }
 
+    async reordenar(productosOrdenados: Producto[], categoriaId: string | null): Promise<void> {
+    const cambios = new Map(productosOrdenados.map((p, i) => [p.id, i]));
+    this.productos.update((lista) =>
+      lista.map((p) =>
+        cambios.has(p.id) ? { ...p, orden: cambios.get(p.id)!, categoria_id: categoriaId } : p,
+      ),
+    );
+
+    const resultados = await Promise.all(
+      productosOrdenados.map((p, orden) =>
+        this.supabase.from('productos').update({ orden, categoria_id: categoriaId }).eq('id', p.id),
+      ),
+    );
+    const fallo = resultados.find((r) => r.error);
+    if (fallo) throw fallo.error;
+  }
 
   async actualizar(id: string, cambios: Partial<Producto>): Promise<void> {
     const { data, error } = await this.supabase
