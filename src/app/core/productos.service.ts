@@ -37,14 +37,13 @@ export class ProductosService {
   );
 
     /** Productos tachados cuyo nombre contiene el texto escrito (máx. 5). */
-  sugerencias(texto: string) {
+  sugerencias(texto: string): Producto[] {
     const buscado = normalizar(texto);
     if (!buscado) return [];
-    return this.comprados()
-      .filter((p) => normalizar(p.nombre).includes(buscado))
-      .slice(0, 5);
+    const coincide = (p: Producto) => normalizar(p.nombre).includes(buscado);
+    return [...this.comprados().filter(coincide), ...this.pendientes().filter(coincide)].slice(0, 6);
   }
-
+  
   async cargar(listaId: string): Promise<void> {
     const { data, error } = await this.supabase
       .from('productos').select('*').eq('lista_id', listaId);

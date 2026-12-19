@@ -122,6 +122,16 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
+  /** Tachado: vuelve a la lista. Ya en la lista: abre su detalle. */
+  async elegirSugerencia(producto: Producto): Promise<void> {
+    if (producto.comprado) {
+      await this.anadir(producto.nombre);
+    } else {
+      this.nuevo.set('');
+      this.notasAbiertas.set(producto.id);
+    }
+  }
+
   teclaEnCampo(evento: KeyboardEvent): void {
     const total = this.sugerencias().length;
     if (total === 0) return;
@@ -138,6 +148,7 @@ export class ListaPage implements OnInit, OnDestroy {
       case 'Enter':
         evento.preventDefault();
         this.anadir(this.sugerencias()[this.resaltada()].nombre);
+        this.elegirSugerencia(this.sugerencias()[this.resaltada()]);
         break;
       case 'Escape':
         this.ocultarSugerencias.set(true);
