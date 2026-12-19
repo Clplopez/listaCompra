@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = "dist/lista-compra/browser"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Es una SPA: cualquier ruta (/login...) la resuelve Angular desde index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
