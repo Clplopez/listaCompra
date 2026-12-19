@@ -1,4 +1,4 @@
-import { Component, computed, inject, linkedSignal, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Router } from '@angular/router';
@@ -9,8 +9,9 @@ import { NotasService } from '../../core/notas.service';
 import { CategoriasService } from '../../core/categorias.service';
 import { SincronizacionService } from '../../core/sincronizacion.service';
 import { Lista, Nota, Producto } from '../../core/modelos';
+import { CampoAnadir } from './campo-anadir/campo-anadir';
 
-/** Un grupo de la lista: una categoría (o "Sin categoría") con sus productos. */
+/** Un grupo de la lista: una categoría (o "Otros") con sus productos. */
 interface Grupo {
   id: string | null;
   nombre: string;
@@ -19,7 +20,7 @@ interface Grupo {
 
 @Component({
   selector: 'app-lista',
-  imports: [FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle],
+  imports: [FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, CampoAnadir],
   templateUrl: './lista.html',
 })
 export class ListaPage implements OnInit, OnDestroy {
@@ -31,7 +32,11 @@ export class ListaPage implements OnInit, OnDestroy {
   protected readonly categorias = inject(CategoriasService);
   private readonly sincronizacion = inject(SincronizacionService);
 
-  /** Pendientes agrupados por categoría ("Sin categoría" primero), también los grupos vacíos. */
+  /**
+   * Productos pendientes agrupados por categoría, en el orden de las
+   * categorías, con "Otros" al principio. Salen todos los grupos,
+   * también los vacíos, para poder soltar productos en ellos.
+   */
   readonly grupos = computed<Grupo[]>(() => {
     const pendientes = this.productos.pendientes();
     const grupos = [
@@ -48,19 +53,12 @@ export class ListaPage implements OnInit, OnDestroy {
 
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
-  readonly nuevo = signal('');
-  readonly ocultarSugerencias = linkedSignal({ source: this.nuevo, computation: () => false });
-  readonly sugerencias = computed(() =>
-    this.ocultarSugerencias() ? [] : this.productos.sugerencias(this.nuevo()),
-  );
-  readonly resaltada = linkedSignal({ source: this.sugerencias, computation: () => 0 });
-
+  /** Producto con las notas desplegadas (solo uno a la vez). */
   readonly notasAbiertas = signal<string | null>(null);
-  readonly nuevaNota = signal('');
 
-    /** Categoría con el campo de añadir abierto (undefined = ninguna; null = "Otros"). */
+  /** Categoría con el campo de añadir abierto (undefined = ninguna; null = "Otros"). */
   readonly grupoAbierto = signal<string | null | undefined>(undefined);
-  readonly nuevoEnGrupo = signal('');
+  readonly nuevaNota = signal('');
 
   async ngOnInit(): Promise<void> {
     try {
@@ -74,43 +72,57 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
-  async anadir(nombre: string = this.nuevo()): Promise<void> {
+  /** Añade lo escrito en el campo de arriba. */
+  async anadir(nombre: string): Promise<void> {
     const lista = this.lista();
-    if (!lista || !nombre.trim()) return;
+    if (!lista) return;
     try {
       await this.productos.anadir(lista.id, nombre);
-      this.nuevo.set('');
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo añadir el producto.');
     }
   }
 
+  /**
+   * Al pulsar el título de una categoría: abre (o cierra) su campo de añadir,
+   * la sube arriba de la pantalla y pone el cursor en el campo.
+   */
   alternarGrupo(grupo: Grupo, seccion: HTMLElement): void {
     if (this.grupoAbierto() === grupo.id) {
       this.grupoAbierto.set(undefined);
       return;
     }
     this.grupoAbierto.set(grupo.id);
-    this.nuevoEnGrupo.set('');
     // Esperamos a que Angular pinte el campo antes de hacer scroll y enfocarlo.
     setTimeout(() => {
       seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      seccion.querySelector<HTMLInputElement>('input[name=nuevoEnGrupo]')?.focus();
+      seccion.querySelector<HTMLInputElement>('app-campo-anadir input')?.focus();
     });
   }
 
-  async anadirEnGrupo(grupo: Grupo): Promise<void> {
+  /** Añade lo escrito en el campo de una categoría, directamente a ella. */
+  async anadirEnGrupo(grupo: Grupo, nombre: string): Promise<void> {
     const lista = this.lista();
-    const nombre = this.nuevoEnGrupo();
-    if (!lista || !nombre.trim()) return;
+    if (!lista) return;
     try {
       await this.productos.anadir(lista.id, nombre, grupo.id);
-      this.nuevoEnGrupo.set(''); // el campo sigue abierto para añadir más
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo añadir el producto.');
     }
+  }
+
+  /**
+   * Sugerencia elegida dentro de una categoría: si ya está en esta categoría
+   * abrimos sus notas; si no (tachado o en otra), lo traemos aquí.
+   */
+  async elegirEnGrupo(grupo: Grupo, producto: Producto): Promise<void> {
+    if (!producto.comprado && producto.categoria_id === grupo.id) {
+      this.notasAbiertas.set(producto.id);
+      return;
+    }
+    await this.anadirEnGrupo(grupo, producto.nombre);
   }
 
 
@@ -134,11 +146,15 @@ export class ListaPage implements OnInit, OnDestroy {
 
 
 
+  /** Se llama al soltar un producto arrastrado, en su grupo o en otro. */
   async soltar(evento: CdkDragDrop<Grupo>): Promise<void> {
     const producto: Producto = evento.item.data;
     const destino = evento.container.data;
+
+    // Lista del grupo de destino sin el producto, y lo metemos en su nueva posición.
     const ordenados = destino.productos.filter((p) => p.id !== producto.id);
     ordenados.splice(evento.currentIndex, 0, producto);
+
     try {
       await this.productos.reordenar(ordenados, destino.id);
     } catch (e) {
@@ -147,42 +163,19 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
-
-
-  /** Tachado: vuelve a la lista. Ya en la lista: abre su detalle. */
+  /**
+   * Al elegir una sugerencia: si estaba tachada, vuelve a la lista; si ya
+   * estaba en la lista, abrimos su detalle para que cambies la cantidad.
+   */
   async elegirSugerencia(producto: Producto): Promise<void> {
     if (producto.comprado) {
       await this.anadir(producto.nombre);
     } else {
-      this.nuevo.set('');
       this.notasAbiertas.set(producto.id);
     }
   }
 
-  teclaEnCampo(evento: KeyboardEvent): void {
-    const total = this.sugerencias().length;
-    if (total === 0) return;
-
-    switch (evento.key) {
-      case 'ArrowDown':
-        evento.preventDefault();
-        this.resaltada.update((i) => (i + 1) % total);
-        break;
-      case 'ArrowUp':
-        evento.preventDefault();
-        this.resaltada.update((i) => (i - 1 + total) % total);
-        break;
-      case 'Enter':
-        evento.preventDefault();
-        this.anadir(this.sugerencias()[this.resaltada()].nombre);
-        this.elegirSugerencia(this.sugerencias()[this.resaltada()]);
-        break;
-      case 'Escape':
-        this.ocultarSugerencias.set(true);
-        break;
-    }
-  }
-
+  /** Abre las notas de un producto, o las cierra si ya estaban abiertas. */
   alternarNotas(producto: Producto): void {
     this.notasAbiertas.update((id) => (id === producto.id ? null : producto.id));
     this.nuevaNota.set('');

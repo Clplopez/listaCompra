@@ -1,0 +1,151 @@
+<header class="sticky top-0 z-10 flex items-center justify-between bg-emerald-600 px-4 py-3 text-white shadow">
+  <h1 class="text-lg font-semibold">{{ lista()?.nombre ?? 'Cargando…' }}</h1>
+  <button class="rounded-md px-2 py-1 text-sm" (click)="salir()">Salir</button>
+</header>
+
+<main class="mx-auto max-w-xl space-y-4 p-4">
+  @if (error(); as mensaje) {
+    <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ mensaje }}</p>
+  }
+
+  <!-- Añadir producto (sin categoría concreta) -->
+  <app-campo-anadir (anadir)="anadir($event)" (elegir)="elegirSugerencia($event)" />
+
+  <!-- Productos pendientes, agrupados por categoría.
+       cdkDropListGroup conecta todas las listas para poder arrastrar entre ellas. -->
+  @if (!hayPendientes()) {
+    <p class="rounded-lg bg-white px-4 py-6 text-center text-slate-400 shadow-sm">
+      No falta nada por comprar 🎉
+    </p>
+  }
+
+  <div class="space-y-4" cdkDropListGroup>
+  @for (grupo of grupos(); track grupo.id) {
+    <!-- scroll-mt-16: al subir, deja hueco para la barra verde de arriba -->
+    <section class="scroll-mt-16" #seccion>
+      <!-- Pulsar el título abre el campo para añadir directamente a esta categoría -->
+      <button
+        class="flex w-full items-center gap-2 px-1 pb-1 text-left text-sm font-semibold uppercase tracking-wide"
+        type="button"
+        [class.text-emerald-700]="grupo.productos.length > 0"
+        [class.text-slate-300]="grupo.productos.length === 0"
+        (click)="alternarGrupo(grupo, seccion)"
+      >
+        <span class="flex-1">{{ grupo.nombre }}</span>
+        <span class="text-base">{{ grupoAbierto() === grupo.id ? '−' : '+' }}</span>
+      </button>
+
+      @if (grupoAbierto() === grupo.id) {
+        <app-campo-anadir
+          class="mb-2 block"
+          [placeholder]="'Añadir a ' + grupo.nombre + '…'"
+          (anadir)="anadirEnGrupo(grupo, $event)"
+          (elegir)="elegirEnGrupo(grupo, $event)"
+        />
+      }
+
+      <ul
+        class="min-h-3 divide-y divide-slate-100 rounded-lg bg-white shadow-sm"
+        cdkDropList
+        [cdkDropListData]="grupo"
+        (cdkDropListDropped)="soltar($event)"
+      >
+        @for (producto of grupo.productos; track producto.id) {
+          @let notasProducto = notas.deProducto(producto.id);
+          <li class="bg-white" cdkDrag [cdkDragData]="producto">
+            <div class="flex items-center gap-3 px-4 py-3">
+              <!-- Asa para arrastrar: así en el móvil puedes hacer scroll sin mover productos -->
+              <span class="cursor-grab touch-none text-slate-300" cdkDragHandle aria-label="Arrastrar">⠿</span>
+              <input
+                class="size-5 accent-emerald-600"
+                type="checkbox"
+                aria-label="Marcar como comprado"
+                [checked]="false"
+                (change)="alternarComprado(producto)"
+              />
+              <!-- Pulsar el nombre abre sus notas -->
+              <button class="flex-1 text-left" (click)="alternarNotas(producto)">
+                {{ producto.nombre }}
+              </button>
+
+              @if (notasProducto.length > 0) {
+                <span class="rounded-full bg-amber-100 px-2 text-xs" title="Notas">📝 {{ notasProducto.length }}</span>
+              }
+              <!-- Cantidad siempre visible: se guarda al pulsar Intro o al salir del campo -->
+              <input
+                class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-emerald-700 placeholder:font-normal placeholder:text-slate-300 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                placeholder="cant."
+                autocomplete="off"
+                [attr.aria-label]="'Cantidad de ' + producto.nombre"
+                [value]="producto.cantidad ?? ''"
+                (change)="cambiarCantidad(producto, $any($event.target).value)"
+                (keydown.enter)="$any($event.target).blur()"
+              />
+            </div>
+
+            <!-- Panel desplegable: notas del producto -->
+            @if (notasAbiertas() === producto.id) {
+              <div class="space-y-3 bg-amber-50 px-4 py-3">
+                @for (nota of notasProducto; track nota.id) {
+                  <div class="flex items-start gap-2 text-sm">
+                    <span class="flex-1">• {{ nota.texto }}</span>
+                    <button
+                      class="text-slate-400 hover:text-red-600"
+                      aria-label="Borrar nota"
+                      (click)="borrarNota(nota)"
+                    >✕</button>
+                  </div>
+                } @empty {
+                  <p class="text-sm text-slate-500">Sin notas todavía.</p>
+                }
+
+                <form class="flex gap-2" (ngSubmit)="anadirNota(producto)">
+                  <input
+                    class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                    name="nuevaNota"
+                    placeholder="Ej: Mercadona 1,20 € / No comprar marca X"
+                    autocomplete="off"
+                    [(ngModel)]="nuevaNota"
+                  />
+                  <button class="rounded-md bg-amber-500 px-3 text-sm font-semibold text-white" type="submit">
+                    Guardar
+                  </button>
+                </form>
+
+                <button
+                  class="text-sm text-red-600 hover:underline"
+                  (click)="borrarProducto(producto)"
+                >🗑 Borrar producto</button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+  </div>
+
+  <!-- Productos comprados (tachados, al final) -->
+  @if (productos.comprados().length > 0) {
+    <h2 class="px-1 pt-2 text-sm font-semibold text-slate-500">Comprados</h2>
+    <ul class="divide-y divide-slate-100 rounded-lg bg-white/60 shadow-sm">
+      @for (producto of productos.comprados(); track producto.id) {
+        <li class="flex items-center gap-3 px-4 py-3 text-slate-400">
+          <input
+            class="size-5 accent-emerald-600"
+            type="checkbox"
+            aria-label="Desmarcar como comprado"
+            [checked]="true"
+            (change)="alternarComprado(producto)"
+          />
+          <span class="flex-1 line-through">{{ producto.nombre }}</span>
+          <button
+            class="px-2 text-slate-300 hover:text-red-600"
+            [attr.aria-label]="'Borrar ' + producto.nombre"
+            (click)="borrarProducto(producto)"
+          >✕</button>
+        </li>
+      }
+    </ul>
+  }
+</main>
