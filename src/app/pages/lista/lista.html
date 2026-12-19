@@ -88,7 +88,7 @@
                 [checked]="false"
                 (change)="alternarComprado(producto)"
               />
-              <!-- Pulsar el nombre abre el detalle (cantidad y notas) -->
+              <!-- Pulsar el nombre abre sus notas -->
               <button class="flex-1 text-left" (click)="alternarNotas(producto)">
                 {{ producto.nombre }}
               </button>
@@ -96,46 +96,21 @@
               @if (notasProducto.length > 0) {
                 <span class="rounded-full bg-amber-100 px-2 text-xs" title="Notas">📝 {{ notasProducto.length }}</span>
               }
-              @if (producto.cantidad) {
-                <button
-                  class="max-w-28 truncate rounded-md px-2 py-1 text-right font-semibold text-emerald-700"
-                  [attr.aria-label]="'Cantidad de ' + producto.nombre"
-                  (click)="alternarNotas(producto)"
-                >
-                  {{ formatoCantidad(producto.cantidad) }}
-                </button>
-              }
+              <!-- Cantidad siempre visible: se guarda al pulsar Intro o al salir del campo -->
+              <input
+                class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-emerald-700 placeholder:font-normal placeholder:text-slate-300 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                placeholder="cant."
+                autocomplete="off"
+                [attr.aria-label]="'Cantidad de ' + producto.nombre"
+                [value]="producto.cantidad ?? ''"
+                (change)="cambiarCantidad(producto, $any($event.target).value)"
+                (keydown.enter)="$any($event.target).blur()"
+              />
             </div>
 
-            <!-- Panel de detalle desplegable: cantidad y notas -->
+            <!-- Panel desplegable: notas del producto -->
             @if (notasAbiertas() === producto.id) {
               <div class="space-y-3 bg-amber-50 px-4 py-3">
-                <label class="flex items-center gap-2 text-sm">
-                  <span class="font-medium">Cantidad</span>
-                  <!-- Se guarda al pulsar Intro o al salir del campo -->
-                  <input
-                    class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1"
-                    placeholder="Ej: 2, 500 g, 1 docena"
-                    autocomplete="off"
-                    [value]="producto.cantidad ?? ''"
-                    (change)="cambiarCantidad(producto, $any($event.target).value)"
-                  />
-                </label>
-
-                <label class="flex items-center gap-2 text-sm">
-                  <span class="font-medium">Categoría</span>
-                  <select
-                    class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1"
-                    [value]="producto.categoria_id ?? ''"
-                    (change)="cambiarCategoria(producto, $any($event.target).value || null)"
-                  >
-                    <option value="">Sin categoría</option>
-                    @for (categoria of categorias.categorias(); track categoria.id) {
-                      <option [value]="categoria.id">{{ categoria.nombre }}</option>
-                    }
-                  </select>
-                </label>
-
                 @for (nota of notasProducto; track nota.id) {
                   <div class="flex items-start gap-2 text-sm">
                     <span class="flex-1">• {{ nota.texto }}</span>

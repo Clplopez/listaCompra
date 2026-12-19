@@ -35,7 +35,7 @@ export class ListaPage implements OnInit, OnDestroy {
   readonly grupos = computed<Grupo[]>(() => {
     const pendientes = this.productos.pendientes();
     const grupos = [
-      { id: null as string | null, nombre: 'Sin categoría' },
+      { id: null as string | null, nombre: 'Otros' },
       ...this.categorias.categorias(),
     ].map((categoria) => ({
       ...categoria,
@@ -100,10 +100,7 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
-  /** "2" se muestra como "x2"; "500 g" o "1 docena" se muestran tal cual. */
-  formatoCantidad(cantidad: string): string {
-    return /^\d+([.,]\d+)?$/.test(cantidad) ? `x${cantidad}` : cantidad;
-  }
+
 
   async soltar(evento: CdkDragDrop<Grupo>): Promise<void> {
     const producto: Producto = evento.item.data;
@@ -118,14 +115,7 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
-  async cambiarCategoria(producto: Producto, categoriaId: string | null): Promise<void> {
-    try {
-      await this.productos.actualizar(producto.id, { categoria_id: categoriaId });
-    } catch (e) {
-      console.error(e);
-      this.error.set('No se pudo cambiar la categoría.');
-    }
-  }
+
 
   /** Tachado: vuelve a la lista. Ya en la lista: abre su detalle. */
   async elegirSugerencia(producto: Producto): Promise<void> {
