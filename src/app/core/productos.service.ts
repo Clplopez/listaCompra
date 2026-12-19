@@ -11,6 +11,12 @@ export function normalizar(nombre: string): string {
     .replace(/\p{Diacritic}/gu, '');
 }
 
+/** Pone en mayúscula la primera letra: "leche entera" -> "Leche entera". */
+export function capitalizar(nombre: string): string {
+  const limpio = nombre.trim();
+  return limpio.charAt(0).toLocaleUpperCase('es') + limpio.slice(1);
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProductosService {
   private readonly supabase = inject(SupabaseService).client;
@@ -47,7 +53,7 @@ export class ProductosService {
   }
 
   async anadir(listaId: string, nombre: string): Promise<void> {
-    const limpio = nombre.trim();
+    const limpio = capitalizar(nombre);
     if (!limpio) return;
 
     const existente = this.productos().find(

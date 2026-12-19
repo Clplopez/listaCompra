@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, linkedSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -23,7 +23,13 @@ export class ListaPage implements OnInit {
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
   readonly nuevo = signal('');
-  readonly sugerencias = computed(() => this.productos.sugerencias(this.nuevo()));
+    /** Se ocultan con Escape hasta que vuelvas a escribir. */
+  readonly ocultarSugerencias = linkedSignal({ source: this.nuevo, computation: () => false });
+  readonly sugerencias = computed(() =>
+    this.ocultarSugerencias() ? [] : this.productos.sugerencias(this.nuevo()),
+  );
+  /** Sugerencia resaltada. Vuelve a 0 cada vez que cambian las sugerencias. */
+  readonly resaltada = linkedSignal({ source: this.sugerencias, computation: () => 0 });
     /** Producto con las notas desplegadas (solo uno a la vez). */
   readonly notasAbiertas = signal<string | null>(null);
   readonly nuevaNota = signal('');
@@ -50,6 +56,30 @@ export class ListaPage implements OnInit {
       this.error.set('No se pudo añadir el producto.');
     }
   }
+  
+  teclaEnCampo(evento: KeyboardEvent): void {
+    const total = this.sugerencias().length;
+    if (total === 0) return; // sin sugerencias, Intro añade lo escrito
+
+    switch (evento.key) {
+      case 'ArrowDown':
+        evento.preventDefault();
+        this.resaltada.update((i) => (i + 1) % total);
+        break;
+      case 'ArrowUp':
+        evento.preventDefault();
+        this.resaltada.update((i) => (i - 1 + total) % total);
+        break;
+      case 'Enter':
+        evento.preventDefault(); // evita que el formulario añada el texto tal cual
+        this.anadir(this.sugerencias()[this.resaltada()].nombre);
+        break;
+      case 'Escape':
+        this.ocultarSugerencias.set(true);
+        break;
+    }
+  }
+
 
     alternarNotas(producto: Producto): void {
     this.notasAbiertas.update((id) => (id === producto.id ? null : producto.id));

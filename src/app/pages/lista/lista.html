@@ -16,7 +16,9 @@
         name="nuevo"
         placeholder="Añadir producto…"
         autocomplete="off"
+        autocapitalize="sentences"
         [(ngModel)]="nuevo"
+        (keydown)="teclaEnCampo($event)"
       />
       <button class="rounded-lg bg-emerald-600 px-4 font-semibold text-white" type="submit">
         Añadir
@@ -25,10 +27,12 @@
 
     @if (sugerencias().length > 0) {
       <ul class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-        @for (sugerencia of sugerencias(); track sugerencia.id) {
+        @for (sugerencia of sugerencias(); track sugerencia.id; let i = $index) {
           <li>
             <button
-              class="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-emerald-50"
+              class="flex w-full items-center gap-2 px-4 py-2 text-left"
+              [class.bg-emerald-100]="i === resaltada()"
+              (mouseenter)="resaltada.set(i)"
               type="button"
               (click)="anadir(sugerencia.nombre)"
             >
@@ -54,37 +58,42 @@
             [checked]="false"
             (change)="alternarComprado(producto)"
           />
-          <span class="flex-1">{{ producto.nombre }}</span>
-
-          <!-- Botón de notas: muestra cuántas hay -->
-          <button
-            class="rounded-full px-2 py-1 text-sm"
-            [class.bg-amber-100]="notasProducto.length > 0"
-            [attr.aria-label]="'Notas de ' + producto.nombre"
-            (click)="alternarNotas(producto)"
-          >
-            📝@if (notasProducto.length > 0) { {{ notasProducto.length }} }
+          <!-- Pulsar el nombre abre el detalle (cantidad y notas) -->
+          <button class="flex-1 text-left" (click)="alternarNotas(producto)">
+            {{ producto.nombre }}
           </button>
 
-          <div class="flex items-center gap-1">
-            <button
-              class="size-8 rounded-full bg-slate-100 font-bold disabled:opacity-40"
-              aria-label="Quitar uno"
-              [disabled]="producto.cantidad <= 1"
-              (click)="cambiarCantidad(producto, -1)"
-            >−</button>
-            <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
-            <button
-              class="size-8 rounded-full bg-slate-100 font-bold"
-              aria-label="Añadir uno"
-              (click)="cambiarCantidad(producto, 1)"
-            >+</button>
-          </div>
+          @if (notasProducto.length > 0) {
+            <span class="rounded-full bg-amber-100 px-2 text-xs" title="Notas">📝 {{ notasProducto.length }}</span>
+          }
+          <button
+            class="min-w-10 rounded-md px-2 py-1 text-right font-semibold tabular-nums text-emerald-700"
+            [attr.aria-label]="'Cantidad de ' + producto.nombre"
+            (click)="alternarNotas(producto)"
+          >
+            x{{ producto.cantidad }}
+          </button>
         </div>
 
-        <!-- Panel de notas desplegable -->
+        <!-- Panel de detalle desplegable: cantidad y notas -->
         @if (notasAbiertas() === producto.id) {
-          <div class="space-y-2 bg-amber-50 px-4 py-3">
+          <div class="space-y-3 bg-amber-50 px-4 py-3">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-medium">Cantidad</span>
+              <button
+                class="size-8 rounded-full bg-white font-bold shadow-sm disabled:opacity-40"
+                aria-label="Quitar uno"
+                [disabled]="producto.cantidad <= 1"
+                (click)="cambiarCantidad(producto, -1)"
+              >−</button>
+              <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
+              <button
+                class="size-8 rounded-full bg-white font-bold shadow-sm"
+                aria-label="Añadir uno"
+                (click)="cambiarCantidad(producto, 1)"
+              >+</button>
+            </div>
+
             @for (nota of notasProducto; track nota.id) {
               <div class="flex items-start gap-2 text-sm">
                 <span class="flex-1">• {{ nota.texto }}</span>
