@@ -1,4 +1,4 @@
-import { Component, computed, inject, linkedSignal, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { Router } from '@angular/router';
@@ -7,6 +7,7 @@ import { ListaService } from '../../core/lista.service';
 import { ProductosService } from '../../core/productos.service';
 import { NotasService } from '../../core/notas.service';
 import { CategoriasService } from '../../core/categorias.service';
+import { SincronizacionService } from '../../core/sincronizacion.service';
 import { Lista, Nota, Producto } from '../../core/modelos';
 
 /** Un grupo de la lista: una categoría (o "Sin categoría") con sus productos. */
@@ -21,19 +22,16 @@ interface Grupo {
   imports: [FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle],
   templateUrl: './lista.html',
 })
-export class ListaPage implements OnInit {
+export class ListaPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly listas = inject(ListaService);
   private readonly router = inject(Router);
   protected readonly productos = inject(ProductosService);
   protected readonly notas = inject(NotasService);
   protected readonly categorias = inject(CategoriasService);
+  private readonly sincronizacion = inject(SincronizacionService);
 
-  /**
-   * Productos pendientes agrupados por categoría, en el orden de las
-   * categorías, con "Sin categoría" al principio. Salen todos los grupos,
-   * también los vacíos, para poder soltar productos en ellos.
-   */
+  /** Pendientes agrupados por categoría ("Sin categoría" primero), también los grupos vacíos. */
   readonly grupos = computed<Grupo[]>(() => {
     const pendientes = this.productos.pendientes();
     const grupos = [
@@ -50,17 +48,13 @@ export class ListaPage implements OnInit {
 
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
-  /** Texto del campo "Añadir producto". Es un signal para que las sugerencias se recalculen al escribir. */
   readonly nuevo = signal('');
-  /** Sugerencias visibles (se ocultan con Escape hasta que vuelvas a escribir). */
   readonly ocultarSugerencias = linkedSignal({ source: this.nuevo, computation: () => false });
   readonly sugerencias = computed(() =>
     this.ocultarSugerencias() ? [] : this.productos.sugerencias(this.nuevo()),
   );
-  /** Posición de la sugerencia resaltada. Vuelve a 0 cada vez que cambian las sugerencias. */
   readonly resaltada = linkedSignal({ source: this.sugerencias, computation: () => 0 });
 
-  /** Producto con las notas desplegadas (solo uno a la vez). */
   readonly notasAbiertas = signal<string | null>(null);
   readonly nuevaNota = signal('');
 
@@ -68,18 +62,14 @@ export class ListaPage implements OnInit {
     try {
       const lista = await this.listas.obtenerOCrear();
       this.lista.set(lista);
-      await Promise.all([
-        this.productos.cargar(lista.id),
-        this.notas.cargar(lista.id),
-        this.categorias.cargar(lista.id),
-      ]);
+      // Carga los datos y empieza a escuchar cambios de otros dispositivos.
+      await this.sincronizacion.iniciar(lista.id);
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo cargar la lista.');
     }
   }
 
-  /** Añade lo escrito, o el nombre de la sugerencia pulsada. */
   async anadir(nombre: string = this.nuevo()): Promise<void> {
     const lista = this.lista();
     if (!lista || !nombre.trim()) return;
@@ -110,15 +100,11 @@ export class ListaPage implements OnInit {
     }
   }
 
-  /** Se llama al soltar un producto arrastrado, en su grupo o en otro. */
   async soltar(evento: CdkDragDrop<Grupo>): Promise<void> {
     const producto: Producto = evento.item.data;
     const destino = evento.container.data;
-
-    // Lista del grupo de destino sin el producto, y lo metemos en su nueva posición.
     const ordenados = destino.productos.filter((p) => p.id !== producto.id);
     ordenados.splice(evento.currentIndex, 0, producto);
-
     try {
       await this.productos.reordenar(ordenados, destino.id);
     } catch (e) {
@@ -136,10 +122,9 @@ export class ListaPage implements OnInit {
     }
   }
 
-  /** Teclado en el campo de añadir: flechas para elegir, Intro para añadir, Escape para ocultar. */
   teclaEnCampo(evento: KeyboardEvent): void {
     const total = this.sugerencias().length;
-    if (total === 0) return; // sin sugerencias: Intro envía el formulario normal
+    if (total === 0) return;
 
     switch (evento.key) {
       case 'ArrowDown':
@@ -151,7 +136,7 @@ export class ListaPage implements OnInit {
         this.resaltada.update((i) => (i - 1 + total) % total);
         break;
       case 'Enter':
-        evento.preventDefault(); // evita que el formulario añada el texto tal cual
+        evento.preventDefault();
         this.anadir(this.sugerencias()[this.resaltada()].nombre);
         break;
       case 'Escape':
@@ -160,7 +145,6 @@ export class ListaPage implements OnInit {
     }
   }
 
-  /** Abre las notas de un producto, o las cierra si ya estaban abiertas. */
   alternarNotas(producto: Producto): void {
     this.notasAbiertas.update((id) => (id === producto.id ? null : producto.id));
     this.nuevaNota.set('');
@@ -185,7 +169,12 @@ export class ListaPage implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    this.sincronizacion.detener();
+  }
+
   async salir(): Promise<void> {
+    this.sincronizacion.detener();
     await this.auth.salir();
     await this.router.navigateByUrl('/login');
   }
