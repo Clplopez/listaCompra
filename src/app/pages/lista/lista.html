@@ -45,87 +45,110 @@
     }
   </div>
 
-  <!-- Productos pendientes -->
-  <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
-    @for (producto of productos.pendientes(); track producto.id) {
-      @let notasProducto = notas.deProducto(producto.id);
-      <li>
-        <div class="flex items-center gap-3 px-4 py-3">
-          <input
-            class="size-5 accent-emerald-600"
-            type="checkbox"
-            aria-label="Marcar como comprado"
-            [checked]="false"
-            (change)="alternarComprado(producto)"
-          />
-          <!-- Pulsar el nombre abre el detalle (cantidad y notas) -->
-          <button class="flex-1 text-left" (click)="alternarNotas(producto)">
-            {{ producto.nombre }}
-          </button>
+  <!-- Productos pendientes, agrupados por categoría -->
+  @for (grupo of grupos(); track grupo.id) {
+    <section>
+      <h2 class="px-1 pb-1 text-sm font-semibold uppercase tracking-wide text-emerald-700">
+        {{ grupo.nombre }}
+      </h2>
+      <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
+        @for (producto of grupo.productos; track producto.id) {
+          @let notasProducto = notas.deProducto(producto.id);
+          <li>
+            <div class="flex items-center gap-3 px-4 py-3">
+              <input
+                class="size-5 accent-emerald-600"
+                type="checkbox"
+                aria-label="Marcar como comprado"
+                [checked]="false"
+                (change)="alternarComprado(producto)"
+              />
+              <!-- Pulsar el nombre abre el detalle (cantidad y notas) -->
+              <button class="flex-1 text-left" (click)="alternarNotas(producto)">
+                {{ producto.nombre }}
+              </button>
 
-          @if (notasProducto.length > 0) {
-            <span class="rounded-full bg-amber-100 px-2 text-xs" title="Notas">📝 {{ notasProducto.length }}</span>
-          }
-          <button
-            class="min-w-10 rounded-md px-2 py-1 text-right font-semibold tabular-nums text-emerald-700"
-            [attr.aria-label]="'Cantidad de ' + producto.nombre"
-            (click)="alternarNotas(producto)"
-          >
-            x{{ producto.cantidad }}
-          </button>
-        </div>
-
-        <!-- Panel de detalle desplegable: cantidad y notas -->
-        @if (notasAbiertas() === producto.id) {
-          <div class="space-y-3 bg-amber-50 px-4 py-3">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-medium">Cantidad</span>
+              @if (notasProducto.length > 0) {
+                <span class="rounded-full bg-amber-100 px-2 text-xs" title="Notas">📝 {{ notasProducto.length }}</span>
+              }
               <button
-                class="size-8 rounded-full bg-white font-bold shadow-sm disabled:opacity-40"
-                aria-label="Quitar uno"
-                [disabled]="producto.cantidad <= 1"
-                (click)="cambiarCantidad(producto, -1)"
-              >−</button>
-              <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
-              <button
-                class="size-8 rounded-full bg-white font-bold shadow-sm"
-                aria-label="Añadir uno"
-                (click)="cambiarCantidad(producto, 1)"
-              >+</button>
+                class="min-w-10 rounded-md px-2 py-1 text-right font-semibold tabular-nums text-emerald-700"
+                [attr.aria-label]="'Cantidad de ' + producto.nombre"
+                (click)="alternarNotas(producto)"
+              >
+                x{{ producto.cantidad }}
+              </button>
             </div>
 
-            @for (nota of notasProducto; track nota.id) {
-              <div class="flex items-start gap-2 text-sm">
-                <span class="flex-1">• {{ nota.texto }}</span>
-                <button
-                  class="text-slate-400 hover:text-red-600"
-                  aria-label="Borrar nota"
-                  (click)="borrarNota(nota)"
-                >✕</button>
-              </div>
-            } @empty {
-              <p class="text-sm text-slate-500">Sin notas todavía.</p>
-            }
+            <!-- Panel de detalle desplegable: cantidad y notas -->
+            @if (notasAbiertas() === producto.id) {
+              <div class="space-y-3 bg-amber-50 px-4 py-3">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-medium">Cantidad</span>
+                  <button
+                    class="size-8 rounded-full bg-white font-bold shadow-sm disabled:opacity-40"
+                    aria-label="Quitar uno"
+                    [disabled]="producto.cantidad <= 1"
+                    (click)="cambiarCantidad(producto, -1)"
+                  >−</button>
+                  <span class="w-6 text-center tabular-nums">{{ producto.cantidad }}</span>
+                  <button
+                    class="size-8 rounded-full bg-white font-bold shadow-sm"
+                    aria-label="Añadir uno"
+                    (click)="cambiarCantidad(producto, 1)"
+                  >+</button>
+                </div>
 
-            <form class="flex gap-2" (ngSubmit)="anadirNota(producto)">
-              <input
-                class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-                name="nuevaNota"
-                placeholder="Ej: Mercadona 1,20 € / No comprar marca X"
-                autocomplete="off"
-                [(ngModel)]="nuevaNota"
-              />
-              <button class="rounded-md bg-amber-500 px-3 text-sm font-semibold text-white" type="submit">
-                Guardar
-              </button>
-            </form>
-          </div>
+                <label class="flex items-center gap-2 text-sm">
+                  <span class="font-medium">Categoría</span>
+                  <select
+                    class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1"
+                    [value]="producto.categoria_id ?? ''"
+                    (change)="cambiarCategoria(producto, $any($event.target).value || null)"
+                  >
+                    <option value="">Sin categoría</option>
+                    @for (categoria of categorias.categorias(); track categoria.id) {
+                      <option [value]="categoria.id">{{ categoria.nombre }}</option>
+                    }
+                  </select>
+                </label>
+
+                @for (nota of notasProducto; track nota.id) {
+                  <div class="flex items-start gap-2 text-sm">
+                    <span class="flex-1">• {{ nota.texto }}</span>
+                    <button
+                      class="text-slate-400 hover:text-red-600"
+                      aria-label="Borrar nota"
+                      (click)="borrarNota(nota)"
+                    >✕</button>
+                  </div>
+                } @empty {
+                  <p class="text-sm text-slate-500">Sin notas todavía.</p>
+                }
+
+                <form class="flex gap-2" (ngSubmit)="anadirNota(producto)">
+                  <input
+                    class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                    name="nuevaNota"
+                    placeholder="Ej: Mercadona 1,20 € / No comprar marca X"
+                    autocomplete="off"
+                    [(ngModel)]="nuevaNota"
+                  />
+                  <button class="rounded-md bg-amber-500 px-3 text-sm font-semibold text-white" type="submit">
+                    Guardar
+                  </button>
+                </form>
+              </div>
+            }
+          </li>
         }
-      </li>
-    } @empty {
-      <li class="px-4 py-6 text-center text-slate-400">No falta nada por comprar 🎉</li>
-    }
-  </ul>
+      </ul>
+    </section>
+  } @empty {
+    <p class="rounded-lg bg-white px-4 py-6 text-center text-slate-400 shadow-sm">
+      No falta nada por comprar 🎉
+    </p>
+  }
 
   <!-- Productos comprados (tachados, al final) -->
   @if (productos.comprados().length > 0) {

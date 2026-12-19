@@ -6,6 +6,7 @@ import { ListaService } from '../../core/lista.service';
 import { ProductosService } from '../../core/productos.service';
 import { Lista, Nota, Producto } from '../../core/modelos';
 import { NotasService } from '../../core/notas.service';
+import { CategoriasService } from '../../core/categorias.service';
 
 
 @Component({
@@ -19,6 +20,19 @@ export class ListaPage implements OnInit {
   private readonly router = inject(Router);
   protected readonly productos = inject(ProductosService);
   protected readonly notas = inject(NotasService);
+  protected readonly categorias = inject(CategoriasService);
+
+  readonly grupos = computed(() => {
+    const pendientes = this.productos.pendientes();
+    const grupos = [
+      { id: null as string | null, nombre: 'Sin categoría' },
+      ...this.categorias.categorias(),
+    ].map((categoria) => ({
+      ...categoria,
+      productos: pendientes.filter((p) => p.categoria_id === categoria.id),
+    }));
+    return grupos.filter((g) => g.productos.length > 0);
+  });
 
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
@@ -38,7 +52,11 @@ export class ListaPage implements OnInit {
     try {
       const lista = await this.listas.obtenerOCrear();
       this.lista.set(lista);
-      await Promise.all([this.productos.cargar(lista.id), this.notas.cargar(lista.id)]);
+      await Promise.all([
+        this.productos.cargar(lista.id),
+        this.notas.cargar(lista.id),
+        this.categorias.cargar(lista.id),
+      ]);
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo cargar la lista.');
@@ -56,7 +74,17 @@ export class ListaPage implements OnInit {
       this.error.set('No se pudo añadir el producto.');
     }
   }
-  
+
+    async cambiarCategoria(producto: Producto, categoriaId: string | null): Promise<void> {
+    try {
+      await this.productos.actualizar(producto.id, { categoria_id: categoriaId });
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo cambiar la categoría.');
+    }
+  }
+
+
   teclaEnCampo(evento: KeyboardEvent): void {
     const total = this.sugerencias().length;
     if (total === 0) return; // sin sugerencias, Intro añade lo escrito
