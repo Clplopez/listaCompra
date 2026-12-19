@@ -61,7 +61,7 @@ export class ProductosService {
 
     if (existente) {
       if (!existente.comprado) return; // ya está en la lista
-      await this.actualizar(existente.id, { comprado: false, cantidad: 1 });
+      await this.actualizar(existente.id, { comprado: false, cantidad: null });
       return;
     }
 
@@ -79,9 +79,9 @@ export class ProductosService {
     await this.actualizar(producto.id, { comprado: !producto.comprado });
   }
 
-  /** Suma o resta a la cantidad, sin bajar nunca de 1. */
-  async cambiarCantidad(producto: Producto, cambio: number): Promise<void> {
-    const cantidad = Math.max(1, producto.cantidad + cambio);
+  /** Guarda la cantidad escrita; si se deja vacía, queda sin cantidad. */
+  async cambiarCantidad(producto: Producto, texto: string): Promise<void> {
+    const cantidad = texto.trim() || null;
     if (cantidad === producto.cantidad) return;
     await this.actualizar(producto.id, { cantidad });
   }

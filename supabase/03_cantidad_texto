@@ -1,0 +1,17 @@
+-- =====================================================================
+-- Mejora 3: cantidad como texto libre ("2", "500 g", "1 docena")
+-- Ejecutar entero en: Supabase > SQL Editor > New query > Run
+-- =====================================================================
+
+-- Quitamos la regla "cantidad > 0", que solo tenía sentido para números.
+alter table public.productos drop constraint if exists productos_cantidad_check;
+
+-- Pasamos la columna a texto opcional (vacía = sin cantidad). Los números
+-- que ya había se convierten a texto ("2").
+alter table public.productos
+  alter column cantidad drop default,
+  alter column cantidad drop not null,
+  alter column cantidad type text using cantidad::text;
+
+-- El 1 era el valor por defecto: lo dejamos vacío para no ensuciar la lista.
+update public.productos set cantidad = null where cantidad = '1';

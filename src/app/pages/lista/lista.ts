@@ -91,13 +91,18 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
-  async cambiarCantidad(producto: Producto, cambio: number): Promise<void> {
+  async cambiarCantidad(producto: Producto, texto: string): Promise<void> {
     try {
-      await this.productos.cambiarCantidad(producto, cambio);
+      await this.productos.cambiarCantidad(producto, texto);
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo cambiar la cantidad.');
     }
+  }
+
+  /** "2" se muestra como "x2"; "500 g" o "1 docena" se muestran tal cual. */
+  formatoCantidad(cantidad: string): string {
+    return /^\d+([.,]\d+)?$/.test(cantidad) ? `x${cantidad}` : cantidad;
   }
 
   async soltar(evento: CdkDragDrop<Grupo>): Promise<void> {

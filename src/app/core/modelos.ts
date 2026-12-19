@@ -9,7 +9,7 @@ export interface Producto {
   id: string;
   lista_id: string;
   nombre: string;
-  cantidad: number;
+  cantidad: string | null;
   comprado: boolean;
   comprado_en: string | null;
   categoria_id: string | null;
