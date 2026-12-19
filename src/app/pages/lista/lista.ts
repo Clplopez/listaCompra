@@ -1,10 +1,11 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ListaService } from '../../core/lista.service';
 import { ProductosService } from '../../core/productos.service';
 import { Lista, Producto } from '../../core/modelos';
+
 
 @Component({
   selector: 'app-lista',
@@ -19,7 +20,8 @@ export class ListaPage implements OnInit {
 
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
-  nuevo = '';
+  readonly nuevo = signal('');
+  readonly sugerencias = computed(() => this.productos.sugerencias(this.nuevo()));
 
   async ngOnInit(): Promise<void> {
     try {
@@ -32,12 +34,12 @@ export class ListaPage implements OnInit {
     }
   }
 
-  async anadir(): Promise<void> {
+  async anadir(nombre: string = this.nuevo()): Promise<void> {
     const lista = this.lista();
-    if (!lista || !this.nuevo.trim()) return;
+    if (!lista || !nombre.trim()) return;
     try {
-      await this.productos.anadir(lista.id, this.nuevo);
-      this.nuevo = '';
+      await this.productos.anadir(lista.id, nombre);
+      this.nuevo.set('');
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo añadir el producto.');

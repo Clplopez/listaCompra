@@ -4,7 +4,11 @@ import { Producto } from './modelos';
 
 /** Quita espacios y mayúsculas para comparar nombres ("Leche " == "leche"). */
 export function normalizar(nombre: string): string {
-  return nombre.trim().toLowerCase();
+  return nombre
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '');
 }
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +29,15 @@ export class ProductosService {
       .filter((p) => p.comprado)
       .sort((a, b) => (b.comprado_en ?? '').localeCompare(a.comprado_en ?? '')),
   );
+
+    /** Productos tachados cuyo nombre contiene el texto escrito (máx. 5). */
+  sugerencias(texto: string) {
+    const buscado = normalizar(texto);
+    if (!buscado) return [];
+    return this.comprados()
+      .filter((p) => normalizar(p.nombre).includes(buscado))
+      .slice(0, 5);
+  }
 
   async cargar(listaId: string): Promise<void> {
     const { data, error } = await this.supabase

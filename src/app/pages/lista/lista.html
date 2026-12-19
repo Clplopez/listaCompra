@@ -8,19 +8,38 @@
     <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ mensaje }}</p>
   }
 
-  <!-- Añadir producto -->
-  <form class="flex gap-2" (ngSubmit)="anadir()">
-    <input
-      class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2"
-      name="nuevo"
-      placeholder="Añadir producto…"
-      autocomplete="off"
-      [(ngModel)]="nuevo"
-    />
-    <button class="rounded-lg bg-emerald-600 px-4 font-semibold text-white" type="submit">
-      Añadir
-    </button>
-  </form>
+  <!-- Añadir producto (con sugerencias de los tachados) -->
+  <div class="relative">
+    <form class="flex gap-2" (ngSubmit)="anadir()">
+      <input
+        class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2"
+        name="nuevo"
+        placeholder="Añadir producto…"
+        autocomplete="off"
+        [(ngModel)]="nuevo"
+      />
+      <button class="rounded-lg bg-emerald-600 px-4 font-semibold text-white" type="submit">
+        Añadir
+      </button>
+    </form>
+
+    @if (sugerencias().length > 0) {
+      <ul class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
+        @for (sugerencia of sugerencias(); track sugerencia.id) {
+          <li>
+            <button
+              class="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-emerald-50"
+              type="button"
+              (click)="anadir(sugerencia.nombre)"
+            >
+              <span class="text-slate-400">↺</span>
+              {{ sugerencia.nombre }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </div>
 
   <!-- Productos pendientes -->
   <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
