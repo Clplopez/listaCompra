@@ -1,27 +1,46 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ListaService } from '../../core/lista.service';
+import { ProductosService } from '../../core/productos.service';
 import { Lista } from '../../core/modelos';
 
 @Component({
   selector: 'app-lista',
+  imports: [FormsModule],
   templateUrl: './lista.html',
 })
 export class ListaPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly listas = inject(ListaService);
   private readonly router = inject(Router);
+  protected readonly productos = inject(ProductosService);
 
   readonly lista = signal<Lista | null>(null);
   readonly error = signal<string | null>(null);
+  nuevo = '';
 
   async ngOnInit(): Promise<void> {
     try {
-      this.lista.set(await this.listas.obtenerOCrear());
+      const lista = await this.listas.obtenerOCrear();
+      this.lista.set(lista);
+      await this.productos.cargar(lista.id);
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo cargar la lista.');
+    }
+  }
+
+  async anadir(): Promise<void> {
+    const lista = this.lista();
+    if (!lista || !this.nuevo.trim()) return;
+    try {
+      await this.productos.anadir(lista.id, this.nuevo);
+      this.nuevo = '';
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo añadir el producto.');
     }
   }
 

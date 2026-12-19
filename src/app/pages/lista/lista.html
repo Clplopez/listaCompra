@@ -1,12 +1,36 @@
-<header class="flex items-center justify-between bg-emerald-600 px-4 py-3 text-white">
+<header class="sticky top-0 z-10 flex items-center justify-between bg-emerald-600 px-4 py-3 text-white shadow">
   <h1 class="text-lg font-semibold">{{ lista()?.nombre ?? 'Cargando…' }}</h1>
   <button class="rounded-md px-2 py-1 text-sm" (click)="salir()">Salir</button>
 </header>
 
-<main class="mx-auto max-w-xl p-4">
+<main class="mx-auto max-w-xl space-y-4 p-4">
   @if (error(); as mensaje) {
     <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ mensaje }}</p>
-  } @else if (lista()) {
-    <p class="rounded-lg bg-white p-4 shadow-sm">Conectado a Supabase ✅</p>
   }
+
+  <!-- Añadir producto -->
+  <form class="flex gap-2" (ngSubmit)="anadir()">
+    <input
+      class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2"
+      name="nuevo"
+      placeholder="Añadir producto…"
+      autocomplete="off"
+      [(ngModel)]="nuevo"
+    />
+    <button class="rounded-lg bg-emerald-600 px-4 font-semibold text-white" type="submit">
+      Añadir
+    </button>
+  </form>
+
+  <!-- Productos pendientes -->
+  <ul class="divide-y divide-slate-100 rounded-lg bg-white shadow-sm">
+    @for (producto of productos.pendientes(); track producto.id) {
+      <li class="flex items-center justify-between px-4 py-3">
+        <span>{{ producto.nombre }}</span>
+        <span class="text-sm text-slate-500">x{{ producto.cantidad }}</span>
+      </li>
+    } @empty {
+      <li class="px-4 py-6 text-center text-slate-400">La lista está vacía</li>
+    }
+  </ul>
 </main>

@@ -1,0 +1,61 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { SupabaseService } from './supabase.service';
+import { Producto } from './modelos';
+
+/** Quita espacios y mayúsculas para comparar nombres ("Leche " == "leche"). */
+export function normalizar(nombre: string): string {
+  return nombre.trim().toLowerCase();
+}
+
+@Injectable({ providedIn: 'root' })
+export class ProductosService {
+  private readonly supabase = inject(SupabaseService).client;
+
+  readonly productos = signal<Producto[]>([]);
+
+  /** Los que faltan por comprar, el más reciente arriba. */
+  readonly pendientes = computed(() =>
+    this.productos()
+      .filter((p) => !p.comprado)
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+  );
+
+  async cargar(listaId: string): Promise<void> {
+    const { data, error } = await this.supabase
+      .from('productos').select('*').eq('lista_id', listaId);
+    if (error) throw error;
+    this.productos.set(data as Producto[]);
+  }
+
+  async anadir(listaId: string, nombre: string): Promise<void> {
+    const limpio = nombre.trim();
+    if (!limpio) return;
+
+    const existente = this.productos().find(
+      (p) => normalizar(p.nombre) === normalizar(limpio),
+    );
+
+    if (existente) {
+      if (!existente.comprado) return; // ya está en la lista
+      await this.actualizar(existente.id, { comprado: false, cantidad: 1 });
+      return;
+    }
+
+    const { data, error } = await this.supabase
+      .from('productos')
+      .insert({ lista_id: listaId, nombre: limpio })
+      .select()
+      .single();
+    if (error) throw error;
+    this.productos.update((lista) => [...lista, data as Producto]);
+  }
+
+  async actualizar(id: string, cambios: Partial<Producto>): Promise<void> {
+    const { data, error } = await this.supabase
+      .from('productos').update(cambios).eq('id', id).select().single();
+    if (error) throw error;
+    this.productos.update((lista) =>
+      lista.map((p) => (p.id === id ? (data as Producto) : p)),
+    );
+  }
+}
