@@ -104,6 +104,13 @@ export class ProductosService {
     if (fallo) throw fallo.error;
   }
 
+  /** Borra un producto del todo (sus notas se borran solas en la base de datos). */
+  async borrar(id: string): Promise<void> {
+    const { error } = await this.supabase.from('productos').delete().eq('id', id);
+    if (error) throw error;
+    this.productos.update((lista) => lista.filter((p) => p.id !== id));
+  }
+
   async actualizar(id: string, cambios: Partial<Producto>): Promise<void> {
     const { data, error } = await this.supabase
       .from('productos').update(cambios).eq('id', id).select().single();

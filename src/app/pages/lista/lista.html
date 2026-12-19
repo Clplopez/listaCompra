@@ -157,6 +157,11 @@
                     Guardar
                   </button>
                 </form>
+
+                <button
+                  class="text-sm text-red-600 hover:underline"
+                  (click)="borrarProducto(producto)"
+                >🗑 Borrar producto</button>
               </div>
             }
           </li>
@@ -180,6 +185,11 @@
             (change)="alternarComprado(producto)"
           />
           <span class="flex-1 line-through">{{ producto.nombre }}</span>
+          <button
+            class="px-2 text-slate-300 hover:text-red-600"
+            [attr.aria-label]="'Borrar ' + producto.nombre"
+            (click)="borrarProducto(producto)"
+          >✕</button>
         </li>
       }
     </ul>

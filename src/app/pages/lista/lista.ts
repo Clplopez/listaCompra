@@ -169,6 +169,17 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
+  async borrarProducto(producto: Producto): Promise<void> {
+    if (!confirm(`¿Borrar "${producto.nombre}" y sus notas? No saldrá en las sugerencias.`)) return;
+    try {
+      await this.productos.borrar(producto.id);
+      this.notas.notas.update((lista) => lista.filter((n) => n.producto_id !== producto.id));
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo borrar el producto.');
+    }
+  }
+
   ngOnDestroy(): void {
     this.sincronizacion.detener();
   }

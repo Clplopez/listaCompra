@@ -50,8 +50,19 @@ export class SincronizacionService {
     const filtro = `lista_id=eq.${listaId}`;
     this.canal = this.supabase
       .channel(`lista-${listaId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'productos', filter: filtro },
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'productos', filter: filtro },
         (cambio) => aplicarCambio(this.productos.productos, cambio as any))
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'productos', filter: filtro },
+        (cambio) => aplicarCambio(this.productos.productos, cambio as any))
+      // Los borrados no admiten filtro: llegan solo con el id y, si no es de
+      // nuestra lista, aplicarCambio no encuentra nada que quitar.
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'productos' },
+        (cambio) => {
+          aplicarCambio(this.productos.productos, cambio as any);
+          // Sus notas también se han borrado en la base de datos.
+          const id = (cambio.old as { id?: string }).id;
+          this.notas.notas.update((lista) => lista.filter((n) => n.producto_id !== id));
+        })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'categorias', filter: filtro },
         (cambio) => aplicarCambio(this.categorias.categorias, cambio as any))
       // "notas" no tiene lista_id: Supabase solo nos envía las que permiten las reglas RLS.
