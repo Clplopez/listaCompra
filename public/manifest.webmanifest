@@ -2,7 +2,7 @@
   "name": "Miaulista",
   "short_name": "Miaulista",
   "lang": "es",
-  "theme_color": "#059669",
+  "theme_color": "#f8fafc",
   "background_color": "#f8fafc",
   "display": "standalone",
   "scope": "./",
