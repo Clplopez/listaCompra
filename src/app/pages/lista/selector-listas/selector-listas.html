@@ -1,0 +1,39 @@
+<!-- Panel de mis listas: se despliega bajo la barra de arriba -->
+<div class="space-y-3 border-b border-slate-200 bg-white px-4 py-3 shadow-md">
+  @if (error(); as mensaje) {
+    <p class="text-sm text-red-600">{{ mensaje }}</p>
+  }
+
+  <ul class="divide-y divide-slate-100">
+    @for (lista of mias(); track lista.id) {
+      <li class="flex items-center gap-2 py-2">
+        <span class="size-3 shrink-0 rounded-full" [style.background]="lista.color"></span>
+        <button
+          class="flex-1 text-left"
+          [class.font-semibold]="lista.id === actual().id"
+          (click)="abrir(lista)"
+        >
+          {{ lista.nombre }}
+        </button>
+        <button class="px-1 text-slate-400 hover:text-slate-700" aria-label="Renombrar" (click)="renombrar(lista)">✎</button>
+        <button class="px-1 text-slate-300 hover:text-red-600" aria-label="Borrar" (click)="borrar(lista)">🗑</button>
+      </li>
+    }
+  </ul>
+
+  <form class="flex gap-2" (ngSubmit)="crear()">
+    <input
+      class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+      name="nueva"
+      placeholder="Nueva lista…"
+      autocomplete="off"
+      autocapitalize="sentences"
+      [(ngModel)]="nueva"
+    />
+    <button class="rounded-lg bg-primario px-3 text-sm font-semibold text-white" type="submit">Crear</button>
+  </form>
+
+  <button class="text-sm text-primario-oscuro hover:underline" (click)="categorias.emit()">
+    🏷️ Editar las categorías de esta lista
+  </button>
+</div>

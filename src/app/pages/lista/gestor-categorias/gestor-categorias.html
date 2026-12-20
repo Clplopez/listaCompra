@@ -1,0 +1,42 @@
+<!-- Panel de categorías: se despliega bajo la barra de arriba -->
+<div class="space-y-3 border-b border-slate-200 bg-white px-4 py-3 shadow-md">
+  <div class="flex items-center">
+    <h2 class="flex-1 text-sm font-semibold uppercase tracking-wide text-primario-oscuro">Categorías</h2>
+    <button class="px-1 text-slate-400 hover:text-slate-700" aria-label="Cerrar" (click)="cerrar.emit()">✕</button>
+  </div>
+
+  @if (error(); as mensaje) {
+    <p class="text-sm text-red-600">{{ mensaje }}</p>
+  }
+
+  <!-- Arrastra desde ⠿ para cambiar el orden en que salen en la lista -->
+  <ul class="divide-y divide-slate-100" cdkDropList (cdkDropListDropped)="soltar($event)">
+    @for (categoria of categorias.categorias(); track categoria.id) {
+      <li class="flex items-center gap-2 bg-white py-2" cdkDrag>
+        <span class="cursor-grab touch-none text-slate-300" cdkDragHandle aria-label="Arrastrar">⠿</span>
+        <!-- Pulsar el nombre permite renombrarla; se guarda con Intro o al salir -->
+        <input
+          class="min-w-0 flex-1 rounded bg-transparent px-1 py-1 focus:bg-white focus:outline-2 focus:outline-primario"
+          aria-label="Nombre de la categoría"
+          autocomplete="off"
+          [value]="categoria.nombre"
+          (change)="renombrar(categoria, $any($event.target))"
+          (keydown.enter)="$any($event.target).blur()"
+        />
+        <button class="px-1 text-slate-300 hover:text-red-600" aria-label="Borrar" (click)="borrar(categoria)">🗑</button>
+      </li>
+    }
+  </ul>
+
+  <form class="flex gap-2" (ngSubmit)="crear()">
+    <input
+      class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+      name="nueva"
+      placeholder="Nueva categoría…"
+      autocomplete="off"
+      autocapitalize="sentences"
+      [(ngModel)]="nueva"
+    />
+    <button class="rounded-lg bg-primario px-3 text-sm font-semibold text-white" type="submit">Añadir</button>
+  </form>
+</div>

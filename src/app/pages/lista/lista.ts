@@ -1,15 +1,19 @@
-import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, effect, inject, OnDestroy, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup } from '@angular/cdk/drag-drop';
-import { Router } from '@angular/router';
+import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, CdkDropListGroup, moveItemInArray } from '@angular/cdk/drag-drop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { ListaService } from '../../core/lista.service';
 import { ProductosService } from '../../core/productos.service';
 import { NotasService } from '../../core/notas.service';
 import { CategoriasService } from '../../core/categorias.service';
 import { SincronizacionService } from '../../core/sincronizacion.service';
+import { TemaService } from '../../core/tema.service';
 import { Lista, Nota, Producto } from '../../core/modelos';
 import { CampoAnadir } from './campo-anadir/campo-anadir';
+import { SelectorListas } from './selector-listas/selector-listas';
+import { GestorCategorias } from './gestor-categorias/gestor-categorias';
 
 /** Un grupo de la lista: una categoría (o "Otros") con sus productos. */
 interface Grupo {
@@ -20,29 +24,36 @@ interface Grupo {
 
 @Component({
   selector: 'app-lista',
-  imports: [FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, CampoAnadir],
+  imports: [FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, CampoAnadir, SelectorListas, GestorCategorias],
   templateUrl: './lista.html',
 })
-export class ListaPage implements OnInit, OnDestroy {
+export class ListaPage implements OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly listas = inject(ListaService);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
   protected readonly productos = inject(ProductosService);
   protected readonly notas = inject(NotasService);
   protected readonly categorias = inject(CategoriasService);
   private readonly sincronizacion = inject(SincronizacionService);
+  private readonly tema = inject(TemaService);
+
+  /** Cada vez que cambia la lista (o su color), se pinta la app con su color. */
+  private readonly aplicarColor = effect(() => this.tema.aplicar(this.lista()?.color));
 
   /**
    * Productos pendientes agrupados por categoría, en el orden de las
-   * categorías, con "Otros" al principio. Salen todos los grupos,
+   * categorías, con "Otros" en la posición que tenga guardada. Salen todos los grupos,
    * también los vacíos, para poder soltar productos en ellos.
    */
   readonly grupos = computed<Grupo[]>(() => {
     const pendientes = this.productos.pendientes();
-    const grupos = [
-      { id: null as string | null, nombre: 'Otros' },
-      ...this.categorias.categorias(),
-    ].map((categoria) => ({
+    const lista = this.lista();
+    const categorias: { id: string | null; nombre: string }[] = [...this.categorias.categorias()];
+    // Metemos "Otros" en su sitio (si la posición se pasa, va al final)
+    const posicion = Math.min(lista?.otros_posicion ?? 0, categorias.length);
+    categorias.splice(posicion, 0, { id: null, nombre: lista?.otros_nombre ?? 'Otros' });
+    const grupos = categorias.map((categoria) => ({
       ...categoria,
       productos: pendientes.filter((p) => p.categoria_id === categoria.id),
     }));
@@ -59,16 +70,35 @@ export class ListaPage implements OnInit, OnDestroy {
   /** Categoría con el campo de añadir abierto (undefined = ninguna; null = "Otros"). */
   readonly grupoAbierto = signal<string | null | undefined>(undefined);
   readonly nuevaNota = signal('');
+  /** Panel de "mis listas" abierto o cerrado. */
+  readonly selectorAbierto = signal(false);
+  /** Panel de categorías abierto o cerrado. */
+  readonly gestorAbierto = signal(false);
 
-  async ngOnInit(): Promise<void> {
+  constructor() {
+    // Cada vez que cambia el :id de la dirección (al cambiar de lista), la abrimos.
+    // El mismo componente se reutiliza, por eso escuchamos los cambios.
+    this.ruta.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      const id = params.get('id');
+      if (id) this.abrirLista(id);
+    });
+  }
+
+  private async abrirLista(id: string): Promise<void> {
+    this.error.set(null);
+    this.notasAbiertas.set(null);
+    this.grupoAbierto.set(undefined);
+    this.gestorAbierto.set(false);
     try {
-      const lista = await this.listas.obtenerOCrear();
+      const lista = await this.listas.obtener(id);
       this.lista.set(lista);
+      this.listas.recordar(id);
       // Carga los datos y empieza a escuchar cambios de otros dispositivos.
-      await this.sincronizacion.iniciar(lista.id);
+      await this.sincronizacion.iniciar(lista.id, (cambiada) => this.lista.set(cambiada));
     } catch (e) {
+      // Lista borrada o que no es tuya: vamos a otra.
       console.error(e);
-      this.error.set('No se pudo cargar la lista.');
+      await this.router.navigateByUrl('/');
     }
   }
 
@@ -147,6 +177,35 @@ export class ListaPage implements OnInit, OnDestroy {
 
 
   /** Se llama al soltar un producto arrastrado, en su grupo o en otro. */
+  /** Al soltar una categoría (u "Otros"), guarda el nuevo orden. */
+  async soltarCategoria(evento: CdkDragDrop<unknown>): Promise<void> {
+    const lista = this.lista();
+    if (!lista || evento.previousIndex === evento.currentIndex) return;
+
+    // Orden de los grupos tal y como quedan en pantalla
+    const ids = this.grupos().map((g) => g.id);
+    moveItemInArray(ids, evento.previousIndex, evento.currentIndex);
+
+    // "Otros" se guarda en la lista; el resto, como orden de categorías
+    const otrosPosicion = ids.indexOf(null);
+    const ordenadas = ids
+      .filter((id) => id !== null)
+      .map((id) => this.categorias.categorias().find((c) => c.id === id)!);
+
+    this.lista.set({ ...lista, otros_posicion: otrosPosicion });
+    try {
+      await Promise.all([
+        this.categorias.reordenar(ordenadas),
+        otrosPosicion !== lista.otros_posicion
+          ? this.listas.cambiarOtros(lista.id, { otros_posicion: otrosPosicion })
+          : Promise.resolve(),
+      ]);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo guardar el orden de las categorías.');
+    }
+  }
+
   async soltar(evento: CdkDragDrop<Grupo>): Promise<void> {
     const producto: Producto = evento.item.data;
     const destino = evento.container.data;
@@ -200,6 +259,71 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
+  /** Renombra desde el propio nombre. Si no se puede, el campo vuelve al nombre anterior. */
+  async renombrar(producto: Producto, campo: HTMLInputElement): Promise<void> {
+    const nombre = campo.value;
+    try {
+      const ok = await this.productos.renombrar(producto, nombre);
+      if (!ok) {
+        this.error.set(`Ya tienes un producto llamado "${nombre.trim()}" en la lista.`);
+        campo.value = producto.nombre;
+        return;
+      }
+      this.error.set(null);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo renombrar el producto.');
+      campo.value = producto.nombre;
+    }
+  }
+
+  /** Igual, para el nombre de una categoría. */
+  async renombrarCategoria(grupo: Grupo, campo: HTMLInputElement): Promise<void> {
+    if (!grupo.id) return this.renombrarOtros(campo);
+    const categoria = this.categorias.categorias().find((c) => c.id === grupo.id);
+    if (!categoria) return;
+    const nombre = campo.value;
+    try {
+      const ok = await this.categorias.renombrar(categoria, nombre);
+      if (!ok) {
+        this.error.set(`Ya tienes la categoría "${nombre.trim()}".`);
+        campo.value = categoria.nombre;
+        return;
+      }
+      if (!nombre.trim()) campo.value = categoria.nombre; // vacío: no se cambia
+      this.error.set(null);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo renombrar la categoría.');
+      campo.value = categoria.nombre;
+    }
+  }
+
+  /** "Otros" se renombra guardando su nombre en la lista. */
+  private async renombrarOtros(campo: HTMLInputElement): Promise<void> {
+    const lista = this.lista();
+    if (!lista) return;
+    const nombre = campo.value.trim();
+    const repetido = this.categorias
+      .categorias()
+      .some((c) => c.nombre.trim().toLowerCase() === nombre.toLowerCase());
+    if (!nombre || repetido) {
+      if (repetido) this.error.set(`Ya tienes la categoría "${nombre}".`);
+      campo.value = lista.otros_nombre;
+      return;
+    }
+    this.lista.set({ ...lista, otros_nombre: nombre });
+    try {
+      await this.listas.cambiarOtros(lista.id, { otros_nombre: nombre });
+      this.error.set(null);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo renombrar.');
+      this.lista.set(lista);
+      campo.value = lista.otros_nombre;
+    }
+  }
+
   async borrarProducto(producto: Producto): Promise<void> {
     if (!confirm(`¿Borrar "${producto.nombre}" y sus notas? No saldrá en las sugerencias.`)) return;
     try {
@@ -211,7 +335,27 @@ export class ListaPage implements OnInit, OnDestroy {
     }
   }
 
+  /** Mientras mueves el selector: solo se ve el color, sin guardar. */
+  probarColor(color: string): void {
+    this.tema.aplicar(color);
+  }
+
+  /** Al cerrar el selector: se guarda en la lista y lo verán los demás dispositivos. */
+  async guardarColor(color: string): Promise<void> {
+    const lista = this.lista();
+    if (!lista) return;
+    this.lista.set({ ...lista, color });
+    try {
+      await this.listas.cambiarColor(lista.id, color);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo guardar el color.');
+      this.lista.set(lista); // volvemos al color anterior
+    }
+  }
+
   ngOnDestroy(): void {
+    this.tema.aplicar(); // al salir de la lista, color por defecto
     this.sincronizacion.detener();
   }
 

@@ -10,7 +10,7 @@
       [(ngModel)]="texto"
       (keydown)="tecla($event)"
     />
-    <button class="rounded-lg bg-emerald-600 px-4 font-semibold text-white" type="submit">
+    <button class="rounded-lg bg-primario px-4 font-semibold text-white" type="submit">
       Añadir
     </button>
   </form>
@@ -22,7 +22,7 @@
           <button
             class="flex w-full items-center gap-2 px-4 py-2 text-left"
             type="button"
-            [class.bg-emerald-100]="i === resaltada()"
+            [class.bg-primario-claro]="i === resaltada()"
             (mouseenter)="resaltada.set(i)"
             (click)="elegirSugerencia(sugerencia)"
           >
@@ -30,7 +30,7 @@
               <span class="text-slate-400">↺</span>
               <span class="flex-1">{{ sugerencia.nombre }}</span>
             } @else {
-              <span class="text-emerald-600">✓</span>
+              <span class="text-primario">✓</span>
               <span class="flex-1 text-slate-400">{{ sugerencia.nombre }}</span>
               <span class="rounded-full bg-slate-100 px-2 text-xs text-slate-500">ya en la lista</span>
             }

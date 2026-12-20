@@ -108,6 +108,24 @@ export class ProductosService {
     if (fallo) throw fallo.error;
   }
 
+  /**
+   * Cambia el nombre de un producto. Devuelve false si ya hay otro producto
+   * con ese nombre en la lista (la base de datos no permite duplicados).
+   */
+  async renombrar(producto: Producto, nombre: string): Promise<boolean> {
+    const limpio = capitalizar(nombre);
+    if (!limpio || limpio === producto.nombre) return true;
+
+    const duplicado = this.productos().some(
+      (p) => p.id !== producto.id && normalizar(p.nombre) === normalizar(limpio),
+    );
+    if (duplicado) return false;
+
+    await this.actualizar(producto.id, { nombre: limpio });
+    return true;
+  }
+
+
   /** Borra un producto del todo (sus notas se borran solas en la base de datos). */
   async borrar(id: string): Promise<void> {
     const { error } = await this.supabase.from('productos').delete().eq('id', id);

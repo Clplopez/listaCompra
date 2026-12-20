@@ -1,10 +1,39 @@
-<header class="sticky top-0 z-10 flex items-center justify-between bg-emerald-600 px-4 py-3 text-white shadow">
-  <h1 class="flex items-center gap-2 text-lg font-semibold">
-    <img class="size-8 rounded-full bg-white" src="icons/icon-96x96.png" alt="" />
+<header class="sticky top-0 z-10 flex items-center justify-between bg-primario px-4 py-3 text-white shadow">
+  <!-- Pulsar el nombre abre "mis listas" -->
+  <button class="flex items-center gap-2 text-lg font-semibold" (click)="selectorAbierto.set(!selectorAbierto()); gestorAbierto.set(false)">
+    <img class="size-12 rounded-full bg-white" src="cabecera.jpeg" alt="" />
     {{ lista()?.nombre ?? 'Cargando…' }}
-  </h1>
-  <button class="rounded-md px-2 py-1 text-sm" (click)="salir()">Salir</button>
+    <span class="text-sm">{{ selectorAbierto() ? '▴' : '▾' }}</span>
+  </button>
+  <div class="flex items-center gap-2">
+    <!-- Selector de color nativo del navegador -->
+    @if (lista(); as l) {
+      <label class="relative size-7 cursor-pointer overflow-hidden rounded-full border-2 border-white/70" title="Color de la app">
+        <input
+          class="absolute -inset-2 size-12 cursor-pointer opacity-0"
+          type="color"
+          aria-label="Color de la app"
+          [value]="l.color"
+          (input)="probarColor($any($event.target).value)"
+          (change)="guardarColor($any($event.target).value)"
+        />
+        <span class="block size-full" [style.background]="l.color"></span>
+      </label>
+    }
+    <button class="rounded-md px-2 py-1 text-sm" (click)="salir()">Salir</button>
+  </div>
 </header>
+
+@if (selectorAbierto() && lista(); as actual) {
+  <app-selector-listas class="sticky top-14 z-10 block" [actual]="actual"
+    (cerrar)="selectorAbierto.set(false)"
+    (categorias)="selectorAbierto.set(false); gestorAbierto.set(true)"
+  />
+}
+
+@if (gestorAbierto() && lista(); as actual) {
+  <app-gestor-categorias class="sticky top-14 z-10 block" [listaId]="actual.id" (cerrar)="gestorAbierto.set(false)" />
+}
 
 <main class="mx-auto max-w-xl space-y-4 p-4">
   @if (error(); as mensaje) {
@@ -22,21 +51,40 @@
     </p>
   }
 
+  <!-- Lista de fuera: sirve para reordenar las categorías arrastrando su ⠿ -->
+  <div
+    cdkDropList
+    cdkDropListLockAxis="y"
+    (cdkDropListDropped)="soltarCategoria($event)"
+  >
   <div class="space-y-4" cdkDropListGroup>
   @for (grupo of grupos(); track grupo.id) {
     <!-- scroll-mt-16: al subir, deja hueco para la barra verde de arriba -->
-    <section class="scroll-mt-16" #seccion>
-      <!-- Pulsar el título abre el campo para añadir directamente a esta categoría -->
-      <button
-        class="flex w-full items-center gap-2 px-1 pb-1 text-left text-sm font-semibold uppercase tracking-wide"
-        type="button"
-        [class.text-emerald-700]="grupo.productos.length > 0"
+    <section class="scroll-mt-16 bg-slate-50" #seccion cdkDrag>
+      <div
+        class="flex items-center gap-2 px-1 pb-1 text-sm font-semibold uppercase tracking-wide"
+        [class.text-primario-oscuro]="grupo.productos.length > 0"
         [class.text-slate-300]="grupo.productos.length === 0"
-        (click)="alternarGrupo(grupo, seccion)"
       >
-        <span class="flex-1">{{ grupo.nombre }}</span>
-        <span class="text-base">{{ grupoAbierto() === grupo.id ? '−' : '+' }}</span>
-      </button>
+        <!-- Asa para mover la categoría entera -->
+        <span class="cursor-grab touch-none text-base text-slate-300" cdkDragHandle aria-label="Mover categoría">⠿</span>
+        <!-- Pulsar el nombre permite renombrarlo; se guarda con Intro o al salir -->
+        <input
+          class="min-w-0 flex-1 rounded bg-transparent px-1 font-semibold uppercase tracking-wide focus:bg-white focus:normal-case focus:text-slate-800 focus:outline-2 focus:outline-primario"
+          aria-label="Nombre de la categoría"
+          autocomplete="off"
+          [value]="grupo.nombre"
+          (change)="renombrarCategoria(grupo, $any($event.target))"
+          (keydown.enter)="$any($event.target).blur()"
+        />
+        <!-- El + abre el campo para añadir directamente a esta categoría -->
+        <button
+          class="size-7 rounded-full text-base hover:bg-primario-claro"
+          type="button"
+          [attr.aria-label]="'Añadir a ' + grupo.nombre"
+          (click)="alternarGrupo(grupo, seccion)"
+        >{{ grupoAbierto() === grupo.id ? '−' : '+' }}</button>
+      </div>
 
       @if (grupoAbierto() === grupo.id) {
         <app-campo-anadir
@@ -60,23 +108,34 @@
               <!-- Asa para arrastrar: así en el móvil puedes hacer scroll sin mover productos -->
               <span class="cursor-grab touch-none text-slate-300" cdkDragHandle aria-label="Arrastrar">⠿</span>
               <input
-                class="size-5 accent-emerald-600"
+                class="size-5 accent-primario"
                 type="checkbox"
                 aria-label="Marcar como comprado"
                 [checked]="false"
                 (change)="alternarComprado(producto)"
               />
-              <!-- Pulsar el nombre abre sus notas -->
-              <button class="flex-1 text-left" (click)="alternarNotas(producto)">
-                {{ producto.nombre }}
-              </button>
+              <!-- Pulsar el nombre permite renombrarlo; se guarda con Intro o al salir -->
+              <input
+                class="min-w-0 flex-1 rounded bg-transparent px-1 py-1 focus:bg-white focus:outline-2 focus:outline-primario"
+                aria-label="Nombre del producto"
+                autocomplete="off"
+                autocapitalize="sentences"
+                [value]="producto.nombre"
+                (change)="renombrar(producto, $any($event.target))"
+                (keydown.enter)="$any($event.target).blur()"
+              />
 
-              @if (notasProducto.length > 0) {
-                <span class="rounded-full bg-amber-100 px-2 text-xs" title="Notas">📝 {{ notasProducto.length }}</span>
-              }
+              <!-- 📝 abre las notas (y el botón de borrar). En amarillo si tiene alguna. -->
+              <button
+                class="rounded-full px-2 py-1 text-xs"
+                [class.bg-amber-100]="notasProducto.length > 0"
+                [attr.aria-label]="'Notas de ' + producto.nombre"
+                (click)="alternarNotas(producto)"
+              >📝@if (notasProducto.length > 0) { {{ notasProducto.length }} }</button>
+
               <!-- Cantidad siempre visible: se guarda al pulsar Intro o al salir del campo -->
               <input
-                class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-emerald-700 placeholder:font-normal placeholder:text-slate-300 focus:border-emerald-600 focus:bg-white focus:outline-none"
+                class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-primario-oscuro placeholder:font-normal placeholder:text-slate-300 focus:border-primario focus:bg-white focus:outline-none"
                 placeholder="cant."
                 autocomplete="off"
                 [attr.aria-label]="'Cantidad de ' + producto.nombre"
@@ -127,6 +186,7 @@
     </section>
   }
   </div>
+  </div>
 
   <!-- Productos comprados (tachados, al final) -->
   @if (productos.comprados().length > 0) {
@@ -135,7 +195,7 @@
       @for (producto of productos.comprados(); track producto.id) {
         <li class="flex items-center gap-3 px-4 py-3 text-slate-400">
           <input
-            class="size-5 accent-emerald-600"
+            class="size-5 accent-primario"
             type="checkbox"
             aria-label="Desmarcar como comprado"
             [checked]="true"

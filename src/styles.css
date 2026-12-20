@@ -1,4 +1,11 @@
 @import "tailwindcss";
+
+html,
+body {
+  @apply bg-slate-50 text-slate-800 antialiased;
+}
+
+/* Arrastrar y soltar (Angular CDK) */
 .cdk-drag-preview {
   @apply rounded-lg shadow-lg;
 }
@@ -8,4 +15,15 @@
 .cdk-drag-animating,
 .cdk-drop-list-dragging .cdk-drag {
   transition: transform 200ms ease;
+}
+
+/*
+ * Color principal de la app. Se puede cambiar en tiempo real desde
+ * TemaService (cambiando --color-primario), y los tonos oscuro y claro
+ * se calculan solos a partir de él.
+ */
+@theme {
+  --color-primario: #059669;
+  --color-primario-oscuro: color-mix(in oklab, var(--color-primario) 80%, black);
+  --color-primario-claro: color-mix(in oklab, var(--color-primario) 18%, white);
 }

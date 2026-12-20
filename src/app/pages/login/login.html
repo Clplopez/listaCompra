@@ -1,25 +1,43 @@
-<main class="flex min-h-dvh items-center justify-center bg-slate-50 p-6">
-  <form class="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm" (ngSubmit)="entrar()">
-    <h1 class="text-center text-2xl font-bold text-emerald-700">🛒 Lista de la compra</h1>
+<main class="flex min-h-dvh items-center justify-center p-6">
+  <form
+    class="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow-sm"
+    (ngSubmit)="entrar()"
+  >
+    <h1 class="text-center text-2xl font-bold text-primario-oscuro">🛒 Lista de la compra</h1>
 
     <label class="block">
       <span class="text-sm font-medium">Email</span>
-      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-        type="email" name="email" autocomplete="email" required [(ngModel)]="email" />
+      <input
+        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-primario focus:outline-none"
+        type="email"
+        name="email"
+        autocomplete="email"
+        required
+        [(ngModel)]="email"
+      />
     </label>
 
     <label class="block">
       <span class="text-sm font-medium">Contraseña</span>
-      <input class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2"
-        type="password" name="password" autocomplete="current-password" required [(ngModel)]="password" />
+      <input
+        class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-primario focus:outline-none"
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        required
+        [(ngModel)]="password"
+      />
     </label>
 
     @if (error(); as mensaje) {
       <p class="text-sm text-red-600">{{ mensaje }}</p>
     }
 
-    <button class="w-full rounded-lg bg-emerald-600 py-2 font-semibold text-white disabled:opacity-60"
-      type="submit" [disabled]="cargando()">
+    <button
+      class="w-full rounded-lg bg-primario py-2 font-semibold text-white hover:bg-primario-oscuro disabled:opacity-60"
+      type="submit"
+      [disabled]="cargando()"
+    >
       {{ cargando() ? 'Entrando…' : 'Entrar' }}
     </button>
   </form>

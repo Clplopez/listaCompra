@@ -1,1 +1,12 @@
 <router-outlet />
+
+<!-- Aviso de versión nueva: aparece abajo cuando hay una actualización descargada -->
+@if (hayVersionNueva()) {
+  <div class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl bg-slate-800 px-4 py-3 text-white shadow-lg">
+    <span class="flex-1 text-sm">✨ Hay una versión nueva de la app</span>
+    <button class="rounded-lg bg-primario px-3 py-1 text-sm font-semibold" (click)="actualizar()">
+      Actualizar
+    </button>
+    <button class="text-slate-400" aria-label="Ahora no" (click)="hayVersionNueva.set(false)">✕</button>
+  </div>
+}
