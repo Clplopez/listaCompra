@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { Lista } from './modelos';
+import { reducirImagen } from './imagen';
 
 /** Clave en localStorage para recordar la última lista abierta en este dispositivo. */
 const ULTIMA_LISTA = 'ultimaLista';
@@ -51,6 +52,41 @@ export class ListaService {
   async cambiarOtros(listaId: string, cambios: Partial<Pick<Lista, 'otros_nombre' | 'otros_posicion'>>): Promise<void> {
     const { error } = await this.supabase.from('listas').update(cambios).eq('id', listaId);
     if (error) throw error;
+  }
+
+  /** URL pública de una imagen de fondo (o null si no hay). */
+  urlFondo(ruta: string | null | undefined): string | null {
+    if (!ruta) return null;
+    return this.supabase.storage.from('fondos').getPublicUrl(ruta).data.publicUrl;
+  }
+
+  /** Reduce la foto, la sube y la pone de fondo. Devuelve la ruta nueva. */
+  async cambiarFondo(lista: Lista, archivo: File): Promise<string> {
+    const imagen = await reducirImagen(archivo);
+    // Nombre con la fecha: así la URL cambia y el móvil no enseña la antigua de caché
+    const ruta = `${lista.id}/${Date.now()}.jpg`;
+    const subida = await this.supabase.storage
+      .from('fondos')
+      .upload(ruta, imagen, { contentType: 'image/jpeg' });
+    if (subida.error) throw subida.error;
+
+    const { error } = await this.supabase.from('listas').update({ fondo: ruta }).eq('id', lista.id);
+    if (error) throw error;
+    await this.borrarArchivo(lista.fondo);
+    return ruta;
+  }
+
+  async quitarFondo(lista: Lista): Promise<void> {
+    const { error } = await this.supabase.from('listas').update({ fondo: null }).eq('id', lista.id);
+    if (error) throw error;
+    await this.borrarArchivo(lista.fondo);
+  }
+
+  /** Borra la imagen antigua del bucket (si falla no pasa nada grave). */
+  private async borrarArchivo(ruta: string | null): Promise<void> {
+    if (!ruta) return;
+    const { error } = await this.supabase.storage.from('fondos').remove([ruta]);
+    if (error) console.warn('No se pudo borrar el fondo antiguo', error);
   }
 
   recordar(id: string): void {

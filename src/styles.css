@@ -27,3 +27,18 @@ body {
   --color-primario-oscuro: color-mix(in oklab, var(--color-primario) 80%, black);
   --color-primario-claro: color-mix(in oklab, var(--color-primario) 18%, white);
 }
+
+/* Tailwind 4 deja el cursor normal en los botones: ponemos la "manita"
+   en todo lo que se puede pulsar, en toda la app. */
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  input[type='checkbox'],
+  input[type='color'],
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}

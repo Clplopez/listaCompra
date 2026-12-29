@@ -1,7 +1,7 @@
 <!-- Panel de mis listas: se despliega bajo la barra de arriba -->
 <div class="space-y-3 border-b border-slate-200 bg-white px-4 py-3 shadow-md">
   @if (error(); as mensaje) {
-    <p class="text-sm text-red-600">{{ mensaje }}</p>
+    <p class="text-sm text-red-600" role="alert">{{ mensaje }}</p>
   }
 
   <ul class="divide-y divide-slate-100">
@@ -11,12 +11,13 @@
         <button
           class="flex-1 text-left"
           [class.font-semibold]="lista.id === actual().id"
+          [attr.aria-current]="lista.id === actual().id ? 'page' : null"
           (click)="abrir(lista)"
         >
           {{ lista.nombre }}
         </button>
-        <button class="px-1 text-slate-400 hover:text-slate-700" aria-label="Renombrar" (click)="renombrar(lista)">✎</button>
-        <button class="px-1 text-slate-300 hover:text-red-600" aria-label="Borrar" (click)="borrar(lista)">🗑</button>
+        <button class="px-2 py-1 text-slate-500 hover:text-slate-700" [attr.aria-label]="'Renombrar ' + lista.nombre" (click)="renombrar(lista)">✎</button>
+        <button class="px-2 py-1 text-slate-400 hover:text-red-600" [attr.aria-label]="'Borrar ' + lista.nombre" (click)="borrar(lista)">🗑</button>
       </li>
     }
   </ul>
@@ -25,6 +26,7 @@
     <input
       class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
       name="nueva"
+      aria-label="Nombre de la nueva lista"
       placeholder="Nueva lista…"
       autocomplete="off"
       autocapitalize="sentences"
@@ -33,7 +35,27 @@
     <button class="rounded-lg bg-primario px-3 text-sm font-semibold text-white" type="submit">Crear</button>
   </form>
 
-  <button class="text-sm text-primario-oscuro hover:underline" (click)="categorias.emit()">
-    🏷️ Editar las categorías de esta lista
-  </button>
+  <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+    <button class="text-primario-oscuro hover:underline" (click)="categorias.emit()">
+      🏷️ Editar las categorías de esta lista
+    </button>
+
+    <!-- El input de archivo está oculto: el label hace de botón y lo abre -->
+    <label
+      class="cursor-pointer text-primario-oscuro hover:underline has-focus-visible:outline-2 has-focus-visible:outline-primario"
+      [class.opacity-50]="subiendo()"
+    >
+      {{ subiendo() ? 'Subiendo…' : '🖼️ Cambiar fondo' }}
+      <input
+        class="sr-only"
+        type="file"
+        accept="image/*"
+        [disabled]="subiendo()"
+        (change)="elegirFondo($any($event.target))"
+      />
+    </label>
+    @if (actual().fondo) {
+      <button class="text-slate-500 hover:text-red-600 hover:underline" (click)="quitarFondo()">Quitar fondo</button>
+    }
+  </div>
 </div>

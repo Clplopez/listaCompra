@@ -1,7 +1,8 @@
 <header class="sticky top-0 z-10 flex items-center justify-between bg-primario px-4 py-3 text-white shadow">
   <!-- Pulsar el nombre abre "mis listas" -->
-  <button class="flex items-center gap-2 text-lg font-semibold" (click)="selectorAbierto.set(!selectorAbierto()); gestorAbierto.set(false)">
-    <img class="size-12 rounded-full bg-white" src="cabecera.jpeg" alt="" />
+  <button class="flex items-center gap-2 rounded-md text-lg font-semibold hover:opacity-90" [attr.aria-expanded]="selectorAbierto()"
+    (click)="selectorAbierto.set(!selectorAbierto()); gestorAbierto.set(false)">
+    <img class="size-12 rounded-full bg-white" src="cabecera.jpeg" alt="" /><!-- alt vacío: es decorativa, el nombre ya va al lado -->
     {{ lista()?.nombre ?? 'Cargando…' }}
     <span class="text-sm">{{ selectorAbierto() ? '▴' : '▾' }}</span>
   </button>
@@ -20,28 +21,39 @@
         <span class="block size-full" [style.background]="l.color"></span>
       </label>
     }
-    <button class="rounded-md px-2 py-1 text-sm" (click)="salir()">Salir</button>
+    <button class="rounded-md px-2 py-1 text-sm hover:bg-white/20" (click)="salir()">Salir</button>
   </div>
 </header>
 
 @if (selectorAbierto() && lista(); as actual) {
-  <app-selector-listas class="sticky top-14 z-10 block" [actual]="actual"
+  <!-- En escritorio, los paneles flotan como un menú bajo el título -->
+  <app-selector-listas class="sticky top-14 z-10 block lg:fixed lg:left-4 lg:top-20 lg:z-20 lg:w-96 lg:overflow-hidden lg:rounded-xl lg:shadow-xl" [actual]="actual"
     (cerrar)="selectorAbierto.set(false)"
     (categorias)="selectorAbierto.set(false); gestorAbierto.set(true)"
+    (fondoCambiado)="ponerFondo($event)"
   />
 }
 
 @if (gestorAbierto() && lista(); as actual) {
-  <app-gestor-categorias class="sticky top-14 z-10 block" [listaId]="actual.id" (cerrar)="gestorAbierto.set(false)" />
+  <app-gestor-categorias class="sticky top-14 z-10 block lg:fixed lg:left-4 lg:top-20 lg:z-20 lg:w-96 lg:overflow-hidden lg:rounded-xl lg:shadow-xl" [listaId]="actual.id" (cerrar)="gestorAbierto.set(false)" />
 }
 
-<main class="mx-auto max-w-xl space-y-4 p-4">
+<!-- Imagen de fondo: fija detrás del contenido (main es "relative" para quedar encima), recortada por el centro (cover),
+     con un velo blanco y algo de desenfoque para que se lea bien el texto. -->
+@if (urlFondo(); as url) {
+  <div class="fixed inset-0 bg-cover bg-center" [style.background-image]="'url(' + url + ')'"></div>
+  <div class="fixed inset-0 bg-slate-50/60 backdrop-blur-sm"></div>
+}
+
+<!-- Móvil: una columna. Escritorio (lg): lista a la izquierda y "Comprados" a la derecha. -->
+<main class="relative mx-auto max-w-xl p-4 md:max-w-4xl lg:grid lg:max-w-7xl lg:grid-cols-[1fr_20rem] lg:items-start lg:gap-6">
+  <div class="min-w-0 space-y-4">
   @if (error(); as mensaje) {
-    <p class="rounded-lg bg-red-50 p-3 text-red-700">{{ mensaje }}</p>
+    <p class="rounded-lg bg-red-50 p-3 text-red-700" role="alert">{{ mensaje }}</p>
   }
 
-  <!-- Añadir producto (sin categoría concreta) -->
-  <app-campo-anadir (anadir)="anadir($event)" (elegir)="elegirSugerencia($event)" />
+  <!-- Añadir producto (sin categoría concreta). Atajo en escritorio: tecla / -->
+  <app-campo-anadir id="anadir-principal" (anadir)="anadir($event)" (elegir)="elegirSugerencia($event)" />
 
   <!-- Productos pendientes, agrupados por categoría.
        cdkDropListGroup conecta todas las listas para poder arrastrar entre ellas. -->
@@ -51,26 +63,41 @@
     </p>
   }
 
-  <!-- Lista de fuera: sirve para reordenar las categorías arrastrando su ⠿ -->
+  <!-- Lista de fuera: reordenar categorías con su ⠿. "mixed" permite moverlas
+       también en horizontal cuando hay varias columnas (escritorio).
+       cdkDropListElementContainer le dice en qué div están las categorías. -->
   <div
     cdkDropList
-    cdkDropListLockAxis="y"
+    cdkDropListOrientation="mixed"
+    cdkDropListElementContainer=".contenedor-categorias"
     (cdkDropListDropped)="soltarCategoria($event)"
   >
-  <div class="space-y-4" cdkDropListGroup>
+  <!-- cdkDropListGroup conecta las listas de productos entre sí -->
+  <div
+    class="contenedor-categorias space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0"
+    cdkDropListGroup
+  >
   @for (grupo of grupos(); track grupo.id) {
     <!-- scroll-mt-16: al subir, deja hueco para la barra verde de arriba -->
-    <section class="scroll-mt-16 bg-slate-50" #seccion cdkDrag>
+    <section class="scroll-mt-16 [&.cdk-drag-preview]:bg-slate-50" #seccion cdkDrag>
       <div
         class="flex items-center gap-2 px-1 pb-1 text-sm font-semibold uppercase tracking-wide"
         [class.text-primario-oscuro]="grupo.productos.length > 0"
-        [class.text-slate-300]="grupo.productos.length === 0"
+        [class.text-slate-500]="grupo.productos.length === 0"
       >
         <!-- Asa para mover la categoría entera -->
-        <span class="cursor-grab touch-none text-base text-slate-300" cdkDragHandle aria-label="Mover categoría">⠿</span>
+        <!-- Con teclado: enfócalo con Tab y usa las flechas ↑ ↓ -->
+        <button
+          class="-m-2 cursor-grab touch-none p-2 text-base text-slate-400 hover:text-slate-600 active:cursor-grabbing"
+          type="button"
+          cdkDragHandle
+          [attr.aria-label]="'Mover la categoría ' + grupo.nombre + ' (flechas arriba y abajo)'"
+          (keydown.arrowup)="$event.preventDefault(); moverCategoria(grupo, -1)"
+          (keydown.arrowdown)="$event.preventDefault(); moverCategoria(grupo, 1)"
+        >⠿</button>
         <!-- Pulsar el nombre permite renombrarlo; se guarda con Intro o al salir -->
         <input
-          class="min-w-0 flex-1 rounded bg-transparent px-1 font-semibold uppercase tracking-wide focus:bg-white focus:normal-case focus:text-slate-800 focus:outline-2 focus:outline-primario"
+          class="min-w-0 flex-1 cursor-text rounded bg-transparent px-1 font-semibold underline-offset-4 hover:underline hover:decoration-dotted focus:no-underline uppercase tracking-wide focus:bg-white focus:normal-case focus:text-slate-800 focus:outline-2 focus:outline-primario"
           aria-label="Nombre de la categoría"
           autocomplete="off"
           [value]="grupo.nombre"
@@ -79,9 +106,10 @@
         />
         <!-- El + abre el campo para añadir directamente a esta categoría -->
         <button
-          class="size-7 rounded-full text-base hover:bg-primario-claro"
+          class="size-9 rounded-full text-base hover:bg-primario-claro"
           type="button"
           [attr.aria-label]="'Añadir a ' + grupo.nombre"
+          [attr.aria-expanded]="grupoAbierto() === grupo.id"
           (click)="alternarGrupo(grupo, seccion)"
         >{{ grupoAbierto() === grupo.id ? '−' : '+' }}</button>
       </div>
@@ -96,27 +124,35 @@
       }
 
       <ul
-        class="min-h-3 divide-y divide-slate-100 rounded-lg bg-white shadow-sm"
+        class="min-h-3 divide-y divide-slate-100 overflow-hidden rounded-lg bg-white shadow-sm"
         cdkDropList
         [cdkDropListData]="grupo"
         (cdkDropListDropped)="soltar($event)"
       >
         @for (producto of grupo.productos; track producto.id) {
           @let notasProducto = notas.deProducto(producto.id);
-          <li class="bg-white" cdkDrag [cdkDragData]="producto">
+          <li class="bg-white transition-colors hover:bg-slate-50" cdkDrag [cdkDragData]="producto">
             <div class="flex items-center gap-3 px-4 py-3">
               <!-- Asa para arrastrar: así en el móvil puedes hacer scroll sin mover productos -->
-              <span class="cursor-grab touch-none text-slate-300" cdkDragHandle aria-label="Arrastrar">⠿</span>
+              <!-- Con teclado: enfócalo con Tab y usa las flechas ↑ ↓ -->
+              <button
+                class="-m-2 cursor-grab touch-none p-2 text-slate-400 hover:text-slate-600 active:cursor-grabbing"
+                type="button"
+                cdkDragHandle
+                [attr.aria-label]="'Mover ' + producto.nombre + ' (flechas arriba y abajo)'"
+                (keydown.arrowup)="$event.preventDefault(); moverProducto(grupo, producto, -1)"
+                (keydown.arrowdown)="$event.preventDefault(); moverProducto(grupo, producto, 1)"
+              >⠿</button>
               <input
-                class="size-5 accent-primario"
+                class="size-6 accent-primario"
                 type="checkbox"
-                aria-label="Marcar como comprado"
+                [attr.aria-label]="'Marcar ' + producto.nombre + ' como comprado'"
                 [checked]="false"
                 (change)="alternarComprado(producto)"
               />
               <!-- Pulsar el nombre permite renombrarlo; se guarda con Intro o al salir -->
               <input
-                class="min-w-0 flex-1 rounded bg-transparent px-1 py-1 focus:bg-white focus:outline-2 focus:outline-primario"
+                class="min-w-0 flex-1 cursor-text rounded bg-transparent px-1 py-1 underline-offset-4 hover:underline hover:decoration-dotted hover:decoration-slate-300 focus:no-underline focus:bg-white focus:outline-2 focus:outline-primario"
                 aria-label="Nombre del producto"
                 autocomplete="off"
                 autocapitalize="sentences"
@@ -127,15 +163,16 @@
 
               <!-- 📝 abre las notas (y el botón de borrar). En amarillo si tiene alguna. -->
               <button
-                class="rounded-full px-2 py-1 text-xs"
+                class="rounded-full px-2 py-1 text-xs hover:bg-amber-50"
                 [class.bg-amber-100]="notasProducto.length > 0"
                 [attr.aria-label]="'Notas de ' + producto.nombre"
+                [attr.aria-expanded]="notasAbiertas() === producto.id"
                 (click)="alternarNotas(producto)"
               >📝@if (notasProducto.length > 0) { {{ notasProducto.length }} }</button>
 
               <!-- Cantidad siempre visible: se guarda al pulsar Intro o al salir del campo -->
               <input
-                class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-primario-oscuro placeholder:font-normal placeholder:text-slate-300 focus:border-primario focus:bg-white focus:outline-none"
+                class="w-20 rounded-md border border-transparent bg-slate-50 px-2 py-1 text-right text-sm font-semibold text-primario-oscuro placeholder:font-normal placeholder:text-slate-400 focus:border-primario focus:bg-white focus:outline-none"
                 placeholder="cant."
                 autocomplete="off"
                 [attr.aria-label]="'Cantidad de ' + producto.nombre"
@@ -152,8 +189,8 @@
                   <div class="flex items-start gap-2 text-sm">
                     <span class="flex-1">• {{ nota.texto }}</span>
                     <button
-                      class="text-slate-400 hover:text-red-600"
-                      aria-label="Borrar nota"
+                      class="text-slate-500 hover:text-red-600"
+                      [attr.aria-label]="'Borrar la nota ' + nota.texto"
                       (click)="borrarNota(nota)"
                     >✕</button>
                   </div>
@@ -163,6 +200,7 @@
 
                 <form class="flex gap-2" (ngSubmit)="anadirNota(producto)">
                   <input
+                    [attr.aria-label]="'Nueva nota para ' + producto.nombre"
                     class="flex-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
                     name="nuevaNota"
                     placeholder="Ej: Mercadona 1,20 € / No comprar marca X"
@@ -187,28 +225,32 @@
   }
   </div>
   </div>
+  </div>
 
   <!-- Productos comprados (tachados, al final) -->
   @if (productos.comprados().length > 0) {
-    <h2 class="px-1 pt-2 text-sm font-semibold text-slate-500">Comprados</h2>
+    <!-- En escritorio se queda fija a la derecha al hacer scroll -->
+    <aside class="mt-4 space-y-2 lg:sticky lg:top-24 lg:mt-0 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
+    <h2 class="px-1 pt-2 text-sm font-semibold text-slate-500 lg:pt-0">Comprados</h2>
     <ul class="divide-y divide-slate-100 rounded-lg bg-white/60 shadow-sm">
       @for (producto of productos.comprados(); track producto.id) {
         <li class="flex items-center gap-3 px-4 py-3 text-slate-400">
           <input
-            class="size-5 accent-primario"
+            class="size-6 accent-primario"
             type="checkbox"
-            aria-label="Desmarcar como comprado"
+            [attr.aria-label]="'Desmarcar ' + producto.nombre"
             [checked]="true"
             (change)="alternarComprado(producto)"
           />
           <span class="flex-1 line-through">{{ producto.nombre }}</span>
           <button
-            class="px-2 text-slate-300 hover:text-red-600"
+            class="px-2 text-slate-400 hover:text-red-600"
             [attr.aria-label]="'Borrar ' + producto.nombre"
             (click)="borrarProducto(producto)"
           >✕</button>
         </li>
       }
     </ul>
+    </aside>
   }
 </main>

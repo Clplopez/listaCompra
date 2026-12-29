@@ -7,6 +7,8 @@ export interface Lista {
   otros_nombre: string;
   /** Cuántas categorías hay por encima de "Otros" (0 = la primera). */
   otros_posicion: number;
+  /** Ruta de la imagen de fondo en el bucket "fondos" (null = sin fondo). */
+  fondo: string | null;
   creada_por: string;
   created_at: string;
 }

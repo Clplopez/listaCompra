@@ -20,6 +20,10 @@ export class SelectorListas implements OnInit {
   readonly cerrar = output<void>();
   /** Pide al padre que abra el panel de categorías. */
   readonly categorias = output<void>();
+  /** Avisa al padre de que ha cambiado el fondo (para pintarlo ya). */
+  readonly fondoCambiado = output<string | null>();
+  /** Mientras se sube la imagen, para desactivar el botón. */
+  readonly subiendo = signal(false);
 
   readonly mias = signal<Lista[]>([]);
   readonly nueva = signal('');
@@ -64,6 +68,34 @@ export class SelectorListas implements OnInit {
     } catch (e) {
       console.error(e);
       this.error.set('No se pudo renombrar la lista.');
+    }
+  }
+
+  /** Al elegir una foto en el input de tipo file. */
+  async elegirFondo(campo: HTMLInputElement): Promise<void> {
+    const archivo = campo.files?.[0];
+    campo.value = ''; // para poder elegir la misma foto otra vez
+    if (!archivo) return;
+    this.subiendo.set(true);
+    this.error.set(null);
+    try {
+      const ruta = await this.listas.cambiarFondo(this.actual(), archivo);
+      this.fondoCambiado.emit(ruta);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo subir la imagen.');
+    } finally {
+      this.subiendo.set(false);
+    }
+  }
+
+  async quitarFondo(): Promise<void> {
+    try {
+      await this.listas.quitarFondo(this.actual());
+      this.fondoCambiado.emit(null);
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo quitar el fondo.');
     }
   }
 

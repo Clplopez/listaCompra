@@ -2,18 +2,18 @@
 <div class="space-y-3 border-b border-slate-200 bg-white px-4 py-3 shadow-md">
   <div class="flex items-center">
     <h2 class="flex-1 text-sm font-semibold uppercase tracking-wide text-primario-oscuro">Categorías</h2>
-    <button class="px-1 text-slate-400 hover:text-slate-700" aria-label="Cerrar" (click)="cerrar.emit()">✕</button>
+    <button class="px-2 py-1 text-slate-500 hover:text-slate-700" aria-label="Cerrar categorías" (click)="cerrar.emit()">✕</button>
   </div>
 
   @if (error(); as mensaje) {
-    <p class="text-sm text-red-600">{{ mensaje }}</p>
+    <p class="text-sm text-red-600" role="alert">{{ mensaje }}</p>
   }
 
   <!-- Arrastra desde ⠿ para cambiar el orden en que salen en la lista -->
   <ul class="divide-y divide-slate-100" cdkDropList (cdkDropListDropped)="soltar($event)">
     @for (categoria of categorias.categorias(); track categoria.id) {
       <li class="flex items-center gap-2 bg-white py-2" cdkDrag>
-        <span class="cursor-grab touch-none text-slate-300" cdkDragHandle aria-label="Arrastrar">⠿</span>
+        <span class="cursor-grab touch-none text-slate-400" cdkDragHandle aria-hidden="true">⠿</span>
         <!-- Pulsar el nombre permite renombrarla; se guarda con Intro o al salir -->
         <input
           class="min-w-0 flex-1 rounded bg-transparent px-1 py-1 focus:bg-white focus:outline-2 focus:outline-primario"
@@ -23,7 +23,7 @@
           (change)="renombrar(categoria, $any($event.target))"
           (keydown.enter)="$any($event.target).blur()"
         />
-        <button class="px-1 text-slate-300 hover:text-red-600" aria-label="Borrar" (click)="borrar(categoria)">🗑</button>
+        <button class="px-2 py-1 text-slate-400 hover:text-red-600" [attr.aria-label]="'Borrar ' + categoria.nombre" (click)="borrar(categoria)">🗑</button>
       </li>
     }
   </ul>
@@ -32,6 +32,7 @@
     <input
       class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
       name="nueva"
+      aria-label="Nombre de la nueva categoría"
       placeholder="Nueva categoría…"
       autocomplete="off"
       autocapitalize="sentences"

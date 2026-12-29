@@ -26,6 +26,8 @@ interface Grupo {
   selector: 'app-lista',
   imports: [FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkDragHandle, CampoAnadir, SelectorListas, GestorCategorias],
   templateUrl: './lista.html',
+  // Escucha las teclas en toda la página (para el atajo "/")
+  host: { '(document:keydown)': 'atajo($event)' },
 })
 export class ListaPage implements OnDestroy {
   private readonly auth = inject(AuthService);
@@ -57,8 +59,15 @@ export class ListaPage implements OnDestroy {
       ...categoria,
       productos: pendientes.filter((p) => p.categoria_id === categoria.id),
     }));
-    return grupos;
+    // Primero las que tienen productos y al fondo las vacías.
+    // filter no cambia el orden, así que dentro de cada parte se respeta el tuyo.
+    const conProductos = grupos.filter((g) => g.productos.length > 0);
+    const vacias = grupos.filter((g) => g.productos.length === 0);
+    return [...conProductos, ...vacias];
   });
+
+  /** URL de la imagen de fondo de esta lista (null si no tiene). */
+  readonly urlFondo = computed(() => this.listas.urlFondo(this.lista()?.fondo));
 
   readonly hayPendientes = computed(() => this.productos.pendientes().length > 0);
 
@@ -126,7 +135,9 @@ export class ListaPage implements OnDestroy {
     this.grupoAbierto.set(grupo.id);
     // Esperamos a que Angular pinte el campo antes de hacer scroll y enfocarlo.
     setTimeout(() => {
-      seccion.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Sin animación si el sistema tiene activado "reducir movimiento"
+      const suave = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      seccion.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
       seccion.querySelector<HTMLInputElement>('app-campo-anadir input')?.focus();
     });
   }
@@ -177,14 +188,27 @@ export class ListaPage implements OnDestroy {
 
 
   /** Se llama al soltar un producto arrastrado, en su grupo o en otro. */
-  /** Al soltar una categoría (u "Otros"), guarda el nuevo orden. */
-  async soltarCategoria(evento: CdkDragDrop<unknown>): Promise<void> {
+  /** Al soltar una categoría (u "Otros") arrastrada. */
+  soltarCategoria(evento: CdkDragDrop<unknown>): Promise<void> {
+    return this.ordenarCategorias(evento.previousIndex, evento.currentIndex);
+  }
+
+  /** Con el teclado: flecha arriba (-1) o abajo (+1) sobre el ⠿ de una categoría. */
+  moverCategoria(grupo: Grupo, salto: number): Promise<void> {
+    const desde = this.grupos().findIndex((g) => g.id === grupo.id);
+    return this.ordenarCategorias(desde, desde + salto, true);
+  }
+
+  /** Mueve la categoría de la posición "desde" a "hasta" y guarda el orden. */
+  private async ordenarCategorias(desde: number, hasta: number, conTeclado = false): Promise<void> {
     const lista = this.lista();
-    if (!lista || evento.previousIndex === evento.currentIndex) return;
+    const total = this.grupos().length;
+    if (!lista || desde === hasta || hasta < 0 || hasta >= total) return;
 
     // Orden de los grupos tal y como quedan en pantalla
     const ids = this.grupos().map((g) => g.id);
-    moveItemInArray(ids, evento.previousIndex, evento.currentIndex);
+    const movida = ids[desde];
+    moveItemInArray(ids, desde, hasta);
 
     // "Otros" se guarda en la lista; el resto, como orden de categorías
     const otrosPosicion = ids.indexOf(null);
@@ -193,6 +217,8 @@ export class ListaPage implements OnDestroy {
       .map((id) => this.categorias.categorias().find((c) => c.id === id)!);
 
     this.lista.set({ ...lista, otros_posicion: otrosPosicion });
+    // Al mover con flechas, Angular vuelve a pintar: devolvemos el foco al ⠿
+    if (conTeclado) this.enfocarAsa(`Mover la categoría ${this.grupos().find((g) => g.id === movida)?.nombre} `);
     try {
       await Promise.all([
         this.categorias.reordenar(ordenadas),
@@ -204,6 +230,32 @@ export class ListaPage implements OnDestroy {
       console.error(e);
       this.error.set('No se pudo guardar el orden de las categorías.');
     }
+  }
+
+  /** Con el teclado: flecha arriba (-1) o abajo (+1) sobre el ⠿ de un producto. */
+  async moverProducto(grupo: Grupo, producto: Producto, salto: number): Promise<void> {
+    const desde = grupo.productos.findIndex((p) => p.id === producto.id);
+    const hasta = desde + salto;
+    if (hasta < 0 || hasta >= grupo.productos.length) return;
+    const ordenados = [...grupo.productos];
+    moveItemInArray(ordenados, desde, hasta);
+    const guardado = this.productos.reordenar(ordenados, grupo.id);
+    this.enfocarAsa(`Mover ${producto.nombre} `);
+    try {
+      await guardado;
+    } catch (e) {
+      console.error(e);
+      this.error.set('No se pudo mover el producto.');
+    }
+  }
+
+  /** Tras repintar, vuelve a poner el foco en el ⠿ cuyo aria-label empieza así. */
+  private enfocarAsa(inicioEtiqueta: string): void {
+    setTimeout(() =>
+      [...document.querySelectorAll<HTMLElement>('[cdkDragHandle]')]
+        .find((b) => b.getAttribute('aria-label')?.startsWith(inicioEtiqueta))
+        ?.focus(),
+    );
   }
 
   async soltar(evento: CdkDragDrop<Grupo>): Promise<void> {
@@ -352,6 +404,21 @@ export class ListaPage implements OnDestroy {
       this.error.set('No se pudo guardar el color.');
       this.lista.set(lista); // volvemos al color anterior
     }
+  }
+
+  /** El panel de listas avisa de que el fondo ha cambiado. */
+  ponerFondo(ruta: string | null): void {
+    const lista = this.lista();
+    if (lista) this.lista.set({ ...lista, fondo: ruta });
+  }
+
+  /** Atajo de teclado: "/" lleva al campo de añadir (si no estás ya escribiendo). */
+  atajo(evento: KeyboardEvent): void {
+    const destino = evento.target as HTMLElement;
+    const escribiendo = destino.closest('input, textarea, select, [contenteditable]');
+    if (evento.key !== '/' || escribiendo) return;
+    evento.preventDefault();
+    document.querySelector<HTMLInputElement>('#anadir-principal input')?.focus();
   }
 
   ngOnDestroy(): void {
