@@ -1,4 +1,4 @@
-<header class="sticky top-0 z-10 flex items-center justify-between bg-primario px-4 py-3 text-white shadow">
+<header class="sticky top-0 z-10 flex items-center justify-between bg-primario px-4 py-3 text-sobre-primario shadow">
   <!-- Pulsar el nombre abre "mis listas" -->
   <button class="flex items-center gap-2 rounded-md text-lg font-semibold hover:opacity-90" [attr.aria-expanded]="selectorAbierto()"
     (click)="selectorAbierto.set(!selectorAbierto()); gestorAbierto.set(false)">
@@ -9,7 +9,7 @@
   <div class="flex items-center gap-2">
     <!-- Selector de color nativo del navegador -->
     @if (lista(); as l) {
-      <label class="relative size-7 cursor-pointer overflow-hidden rounded-full border-2 border-white/70" title="Color de la app">
+      <label class="relative size-7 cursor-pointer overflow-hidden rounded-full border-2 border-sobre-primario/70" title="Color de la app">
         <input
           class="absolute -inset-2 size-12 cursor-pointer opacity-0"
           type="color"
@@ -21,7 +21,7 @@
         <span class="block size-full" [style.background]="l.color"></span>
       </label>
     }
-    <button class="rounded-md px-2 py-1 text-sm hover:bg-white/20" (click)="salir()">Salir</button>
+    <button class="rounded-md px-2 py-1 text-sm hover:bg-sobre-primario/20" (click)="salir()">Salir</button>
   </div>
 </header>
 
@@ -39,10 +39,10 @@
 }
 
 <!-- Imagen de fondo: fija detrás del contenido (main es "relative" para quedar encima), recortada por el centro (cover),
-     con un velo blanco y algo de desenfoque para que se lea bien el texto. -->
+     con un velo blanco suave. Con fondo, las cabeceras de categoría llevan una franja blanca para leerse bien. -->
 @if (urlFondo(); as url) {
-  <div class="fixed inset-0 bg-cover bg-center" [style.background-image]="'url(' + url + ')'"></div>
-  <div class="fixed inset-0 bg-slate-50/60 backdrop-blur-sm"></div>
+  <div class="fixed inset-0 bg-cover bg-center lg:hidden" [style.background-image]="'url(' + url + ')'"></div>
+  <div class="fixed inset-0  lg:hidden"></div>
 }
 
 <!-- Móvil: una columna. Escritorio (lg): lista a la izquierda y "Comprados" a la derecha. -->
@@ -53,7 +53,7 @@
   }
 
   <!-- Añadir producto (sin categoría concreta). Atajo en escritorio: tecla / -->
-  <app-campo-anadir id="anadir-principal" (anadir)="anadir($event)" (elegir)="elegirSugerencia($event)" />
+  <app-campo-anadir class="block" id="anadir-principal" (anadir)="anadir($event)" (elegir)="elegirSugerencia($event)" />
 
   <!-- Productos pendientes, agrupados por categoría.
        cdkDropListGroup conecta todas las listas para poder arrastrar entre ellas. -->
@@ -81,7 +81,8 @@
     <!-- scroll-mt-16: al subir, deja hueco para la barra verde de arriba -->
     <section class="scroll-mt-16 [&.cdk-drag-preview]:bg-slate-50" #seccion cdkDrag>
       <div
-        class="flex items-center gap-2 px-1 pb-1 text-sm font-semibold uppercase tracking-wide"
+        class="mb-1 flex items-center gap-2 rounded-lg px-1 text-sm font-semibold uppercase tracking-wide"
+        [class]="urlFondo() ? 'bg-white/75 shadow-sm lg:bg-transparent lg:shadow-none' : ''"
         [class.text-primario-oscuro]="grupo.productos.length > 0"
         [class.text-slate-500]="grupo.productos.length === 0"
       >
